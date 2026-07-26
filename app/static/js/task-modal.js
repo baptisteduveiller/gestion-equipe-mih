@@ -1,0 +1,269 @@
+// Module partagé du panneau de détail/édition d'une tâche.
+// Utilisé par la page Gantt ET par l'onglet "Suivi des tâches" (même
+// panneau, mêmes données, voir cahier des charges section 3bis).
+
+let _tmTasks = [];
+let _tmCategories = [];
+let _tmReload = async () => {};
+let currentTaskId = null;
+let creatingTaskContext = null;
+let pendingConfirmAction = null;
+
+function initTaskModal(tasks, categories, reloadFn) {
+  _tmTasks = tasks;
+  _tmCategories = categories;
+  _tmReload = reloadFn;
+}
+
+function tmTaskById(id) { return _tmTasks.find(t => t.id === id); }
+
+function populateSelects() {
+  const catSelect = document.getElementById("tf-category");
+  catSelect.innerHTML = _tmCategories.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+
+  const depSelect = document.getElementById("tf-dep-select");
+  depSelect.innerHTML = _tmTasks.filter(t => t.id !== currentTaskId).map(t => `<option value="${t.id}">${t.name}</option>`).join("");
+
+  const assignSelect = document.getElementById("tf-assign-select");
+  let opts = "";
+  for (const u of window.CURRENT_USERS || []) opts += `<option value="user:${u.id}">${u.name} (organisateur)</option>`;
+  for (const v of window.CURRENT_VOLUNTEERS || []) opts += `<option value="volunteer:${v.id}">${v.name} (bénévole)</option>`;
+  assignSelect.innerHTML = opts;
+
+  const respDiv = document.getElementById("tf-responsibles");
+  respDiv.innerHTML = (window.CURRENT_USERS || []).map(u => `
+    <label class="flex"><input type="checkbox" class="tf-resp-checkbox" value="${u.id}" style="width:auto"> ${u.name}</label>
+  `).join("");
+}
+
+function openNewTaskModal(context) {
+  creatingTaskContext = context;
+  currentTaskId = null;
+  populateSelects();
+  document.getElementById("task-modal-title").textContent = "Nouvelle tâche";
+  document.getElementById("tf-name").value = "";
+  document.getElementById("tf-category").value = context.category_id || "";
+  document.getElementById("tf-duration").value = 1;
+  document.getElementById("tf-milestone").checked = false;
+  document.getElementById("tf-mode-independent").checked = true;
+  document.getElementById("tf-start-date").value = window.TODAY_ISO || "";
+  document.getElementById("tf-end-date").value = "";
+  document.getElementById("tf-anchor-offset").value = 0;
+  document.getElementById("tf-start-time").value = "";
+  document.getElementById("tf-end-time").value = "";
+  document.getElementById("tf-progress").value = 0;
+  document.getElementById("tf-progress-val").textContent = "0%";
+  document.getElementById("tf-status").value = "todo";
+  document.getElementById("tf-dependencies-list").innerHTML = "";
+  document.getElementById("tf-assignments-list").innerHTML = "";
+  document.getElementById("tf-cost-estimated").value = "";
+  document.getElementById("tf-cost-actual").value = "";
+  document.getElementById("tf-revenue-estimated").value = "";
+  document.getElementById("tf-revenue-actual").value = "";
+  updateTimingFieldsVisibility();
+  document.getElementById("task-modal-overlay").classList.remove("hidden");
+}
+
+function openTaskModal(taskId) {
+  currentTaskId = taskId;
+  creatingTaskContext = null;
+  const t = tmTaskById(taskId);
+  populateSelects();
+  document.getElementById("task-modal-title").textContent = t.name;
+  document.getElementById("tf-name").value = t.name;
+  document.getElementById("tf-category").value = t.category_id || "";
+  document.getElementById("tf-duration").value = t.duration_days;
+  document.getElementById("tf-milestone").checked = t.is_milestone;
+
+  if (t.anchor === "before_j") { document.getElementById("tf-mode-before").checked = true; }
+  else if (t.anchor === "after_j") { document.getElementById("tf-mode-after").checked = true; }
+  else { document.getElementById("tf-mode-independent").checked = true; }
+  document.getElementById("tf-anchor-offset").value = t.anchor_offset_days;
+  document.getElementById("tf-start-date").value = t.start_date || "";
+  document.getElementById("tf-end-date").value = t.end_date || "";
+  document.getElementById("tf-start-time").value = t.start_time || "";
+  document.getElementById("tf-end-time").value = t.end_time || "";
+  document.getElementById("tf-progress").value = t.progress_percent;
+  document.getElementById("tf-progress-val").textContent = t.progress_percent + "%";
+  document.getElementById("tf-status").value = t.status;
+  document.getElementById("tf-cost-estimated").value = t.cost_estimated ?? "";
+  document.getElementById("tf-cost-actual").value = t.cost_actual ?? "";
+  document.getElementById("tf-revenue-estimated").value = t.revenue_estimated ?? "";
+  document.getElementById("tf-revenue-actual").value = t.revenue_actual ?? "";
+
+  document.querySelectorAll(".tf-resp-checkbox").forEach(cb => {
+    cb.checked = t.responsibles.some(r => r.user_id === parseInt(cb.value));
+  });
+
+  document.getElementById("tf-dependencies-list").innerHTML = t.dependencies.map(d => {
+    const pred = tmTaskById(d.depends_on_task_id);
+    return `<div class="flex between"><span>${pred ? pred.name : "?"} (délai ${d.lag_days}j)</span>
+      <button type="button" class="secondary" onclick="removeDependency(${taskId}, ${d.id})">✕</button></div>`;
+  }).join("") || '<p class="muted">Aucune</p>';
+
+  document.getElementById("tf-assignments-list").innerHTML = t.assignments.map(a => `
+    <div class="flex between mt">
+      <span>${a.name}</span>
+      <select onchange="updateAssignmentStatus(${a.id}, this.value)">
+        <option value="to_confirm" ${a.availability_status === "to_confirm" ? "selected" : ""}>À confirmer</option>
+        <option value="confirmed" ${a.availability_status === "confirmed" ? "selected" : ""}>Confirmé</option>
+        <option value="unavailable" ${a.availability_status === "unavailable" ? "selected" : ""}>Indisponible</option>
+      </select>
+      <button type="button" class="secondary" onclick="removeAssignment(${a.id})">✕</button>
+    </div>`).join("") || '<p class="muted">Aucune</p>';
+
+  updateTimingFieldsVisibility();
+  document.getElementById("task-modal-overlay").classList.remove("hidden");
+}
+
+function closeTaskModal() {
+  document.getElementById("task-modal-overlay").classList.add("hidden");
+}
+
+function updateTimingFieldsVisibility() {
+  const mode = document.getElementById("tf-mode-before").checked ? "before" :
+    document.getElementById("tf-mode-after").checked ? "after" : "independent";
+  document.getElementById("tf-independent-fields").classList.toggle("hidden", mode !== "independent");
+  document.getElementById("tf-anchor-fields").classList.toggle("hidden", mode === "independent");
+  document.getElementById("tf-anchor-label").textContent = mode === "before"
+    ? "Doit finir X jours avant le jour J" : "Démarre X jours après le jour J";
+}
+document.addEventListener("change", (e) => {
+  if (e.target.name === "tf-timing-mode") updateTimingFieldsVisibility();
+  if (e.target.id === "tf-progress") document.getElementById("tf-progress-val").textContent = e.target.value + "%";
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "tf-progress") document.getElementById("tf-progress-val").textContent = e.target.value + "%";
+});
+
+function numOrNull(id) {
+  const v = document.getElementById(id).value;
+  return v === "" ? null : parseFloat(v);
+}
+
+async function saveTask() {
+  const mode = document.getElementById("tf-mode-before").checked ? "before_j" :
+    document.getElementById("tf-mode-after").checked ? "after_j" : null;
+
+  const responsibleIds = Array.from(document.querySelectorAll(".tf-resp-checkbox:checked")).map(cb => parseInt(cb.value));
+
+  const payload = {
+    name: document.getElementById("tf-name").value,
+    category_id: document.getElementById("tf-category").value ? parseInt(document.getElementById("tf-category").value) : null,
+    duration_days: parseFloat(document.getElementById("tf-duration").value) || 1,
+    is_milestone: document.getElementById("tf-milestone").checked,
+    anchor: mode,
+    anchor_offset_days: parseInt(document.getElementById("tf-anchor-offset").value) || 0,
+    start_time: document.getElementById("tf-start-time").value || null,
+    end_time: document.getElementById("tf-end-time").value || null,
+    progress_percent: parseInt(document.getElementById("tf-progress").value),
+    status: document.getElementById("tf-status").value,
+    cost_estimated: numOrNull("tf-cost-estimated"),
+    cost_actual: numOrNull("tf-cost-actual"),
+    revenue_estimated: numOrNull("tf-revenue-estimated"),
+    revenue_actual: numOrNull("tf-revenue-actual"),
+    responsible_user_ids: responsibleIds,
+  };
+  if (mode === null) {
+    payload.start_date = document.getElementById("tf-start-date").value;
+    payload.clear_dates = false;
+  } else {
+    payload.clear_dates = true;
+  }
+
+  if (currentTaskId) {
+    const res = await apiFetch(`/api/tasks/${currentTaskId}`, { method: "PATCH", body: JSON.stringify(payload) });
+    if (res.requires_confirmation) {
+      closeTaskModal();
+      showDominoModal(res.diff, async () => {
+        await apiFetch(`/api/tasks/${currentTaskId}?confirm=true`, { method: "PATCH", body: JSON.stringify(payload) });
+        await _tmReload();
+      });
+      return;
+    }
+  } else {
+    payload.parent_task_id = creatingTaskContext.parent_task_id;
+    if (creatingTaskContext.category_id) payload.category_id = creatingTaskContext.category_id;
+    await apiFetch("/api/tasks", { method: "POST", body: JSON.stringify(payload) });
+  }
+  closeTaskModal();
+  await _tmReload();
+}
+
+async function deleteCurrentTask() {
+  if (!currentTaskId) return;
+  if (!confirm("Supprimer cette tâche (et ses sous-tâches) ?")) return;
+  await apiFetch(`/api/tasks/${currentTaskId}`, { method: "DELETE" });
+  closeTaskModal();
+  await _tmReload();
+}
+
+async function addDependency() {
+  const depId = parseInt(document.getElementById("tf-dep-select").value);
+  const lag = parseInt(document.getElementById("tf-dep-lag").value) || 0;
+  if (!currentTaskId || !depId) return;
+  const res = await apiFetch(`/api/tasks/${currentTaskId}/dependencies`, { method: "POST", body: JSON.stringify({ depends_on_task_id: depId, lag_days: lag }) });
+  if (res.requires_confirmation) {
+    closeTaskModal();
+    showDominoModal(res.diff, async () => {
+      await apiFetch(`/api/tasks/${currentTaskId}/dependencies?confirm=true`, { method: "POST", body: JSON.stringify({ depends_on_task_id: depId, lag_days: lag }) });
+      await _tmReload();
+    });
+    return;
+  }
+  await _tmReload();
+  openTaskModal(currentTaskId);
+}
+
+async function removeDependency(taskId, dependencyId) {
+  await apiFetch(`/api/tasks/${taskId}/dependencies/${dependencyId}`, { method: "DELETE" });
+  await _tmReload();
+  openTaskModal(taskId);
+}
+
+async function addAssignment() {
+  const val = document.getElementById("tf-assign-select").value;
+  if (!val || !currentTaskId) return;
+  const [kind, id] = val.split(":");
+  const payload = kind === "user" ? { user_id: parseInt(id) } : { volunteer_id: parseInt(id) };
+  await apiFetch(`/api/tasks/${currentTaskId}/assignments`, { method: "POST", body: JSON.stringify(payload) });
+  await _tmReload();
+  openTaskModal(currentTaskId);
+}
+
+async function updateAssignmentStatus(assignmentId, status) {
+  await apiFetch(`/api/assignments/${assignmentId}`, { method: "PATCH", body: JSON.stringify({ availability_status: status }) });
+  await _tmReload();
+  if (currentTaskId) openTaskModal(currentTaskId);
+}
+
+async function removeAssignment(assignmentId) {
+  await apiFetch(`/api/assignments/${assignmentId}`, { method: "DELETE" });
+  await _tmReload();
+  if (currentTaskId) openTaskModal(currentTaskId);
+}
+
+function openTaskChat() {
+  if (currentTaskId) window.location.href = `/chat?task_id=${currentTaskId}`;
+}
+
+function showDominoModal(diff, onConfirm) {
+  const list = document.getElementById("domino-list");
+  list.innerHTML = diff.map(d => `
+    <div class="flex between" style="padding:6px 0;border-bottom:1px solid var(--border)">
+      <span>${d.name}</span>
+      <span class="muted">${d.old_end || "?"} → ${d.new_end} ${d.delta_days ? `(${d.delta_days > 0 ? "+" : ""}${d.delta_days} j)` : ""}</span>
+    </div>`).join("");
+  pendingConfirmAction = onConfirm;
+  document.getElementById("domino-modal-overlay").classList.remove("hidden");
+}
+function cancelDomino() {
+  document.getElementById("domino-modal-overlay").classList.add("hidden");
+  pendingConfirmAction = null;
+  _tmReload();
+}
+async function confirmDomino() {
+  document.getElementById("domino-modal-overlay").classList.add("hidden");
+  if (pendingConfirmAction) await pendingConfirmAction();
+  pendingConfirmAction = null;
+}

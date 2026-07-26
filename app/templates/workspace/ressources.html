@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Ressources{% endblock %}
+{% block content %}
+<div class="flex between wrap mb">
+  <h2 style="margin:0">Bénévoles</h2>
+  <div class="flex">
+    <a href="/ressources/rapport/par-benevole" target="_blank" class="btn secondary">🖨️ Rapport par bénévole</a>
+    <a href="/ressources/rapport/par-tache" target="_blank" class="btn secondary">🖨️ Rapport par tâche</a>
+    <button onclick="openNewVolunteerModal()">+ Bénévole</button>
+  </div>
+</div>
+
+<div id="conflicts-banner" class="card hidden mb" style="border-color:var(--danger)">
+  <strong style="color:var(--danger)">⚠️ Conflits d'assignation détectés</strong>
+  <div id="conflicts-list"></div>
+</div>
+
+<div id="volunteers-list" class="grid" style="grid-template-columns: repeat(auto-fill, minmax(280px, 1fr))"></div>
+
+<div class="modal-overlay hidden" id="volunteer-modal-overlay">
+  <div class="modal">
+    <div class="flex between">
+      <h3 id="volunteer-modal-title">Bénévole</h3>
+      <button class="secondary" onclick="closeVolunteerModal()">✕</button>
+    </div>
+    <label>Nom</label>
+    <input type="text" id="vf-name">
+    <div class="two-col">
+      <div><label>Téléphone</label><input type="text" id="vf-phone"></div>
+      <div><label>Email</label><input type="email" id="vf-email"></div>
+    </div>
+    <label>Compétences</label>
+    <textarea id="vf-skills" rows="2"></textarea>
+    <label>Notes libres (allergie, permis, contrainte...)</label>
+    <textarea id="vf-notes" rows="2"></textarea>
+
+    <div class="section-title">Indisponibilités connues</div>
+    <div id="vf-unavailabilities"></div>
+    <div class="flex mt">
+      <input type="date" id="vf-unavail-start">
+      <input type="date" id="vf-unavail-end">
+      <input type="text" id="vf-unavail-reason" placeholder="motif (optionnel)">
+      <button type="button" class="secondary" onclick="addUnavailability()">Ajouter</button>
+    </div>
+
+    <div class="section-title">Tâches assignées (ce projet)</div>
+    <div id="vf-tasks"></div>
+
+    <div class="flex between mt" style="margin-top:20px">
+      <button type="button" class="danger" onclick="deleteCurrentVolunteer()">Supprimer</button>
+      <button type="button" onclick="saveVolunteer()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/ressources.js"></script>
+{% endblock %}

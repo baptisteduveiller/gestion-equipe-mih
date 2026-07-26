@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Rapport par bénévole - {{ project.name }}</title>
+<style>
+  body { font-family: Arial, sans-serif; padding: 20px; color: #1e293b; }
+  h1 { font-size: 20px; }
+  .volunteer-block { break-inside: avoid; margin-bottom: 20px; border-bottom: 1px solid #cbd5e1; padding-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; font-size: 13px; }
+  @media print { .no-print { display: none; } }
+</style>
+</head>
+<body>
+<button class="no-print" onclick="window.print()">Imprimer</button>
+<h1>Rapport par bénévole — {{ project.name }}</h1>
+<p>Jour J : {{ project.jour_j_date.strftime('%d/%m/%Y') }}</p>
+
+{% for entry in data %}
+<div class="volunteer-block">
+  <h3>{{ entry.volunteer.name }}{% if entry.volunteer.phone %} — {{ entry.volunteer.phone }}{% endif %}</h3>
+  <table>
+    <thead><tr><th>Tâche</th><th>Date</th><th>Horaire</th><th>Responsable</th></tr></thead>
+    <tbody>
+    {% for t in entry.tasks %}
+      <tr>
+        <td>{{ t.name }}</td>
+        <td>{{ t.date.strftime('%d/%m/%Y') if t.date else '' }}</td>
+        <td>{{ t.horaire }}</td>
+        <td>{{ t.responsible }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p>Aucun bénévole assigné.</p>
+{% endfor %}
+</body>
+</html>

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Sauvegarde{% endblock %}
+{% block content %}
+<h2>Sauvegarde</h2>
+<div class="card" style="max-width:500px">
+  <p>Téléchargez une copie complète de la base de données de l'application
+  (tous les projets, tâches, bénévoles, messages, etc.). Conservez ce fichier
+  en lieu sûr, notamment avant une manipulation importante.</p>
+  <a href="/backup/download" class="btn">⬇️ Télécharger la sauvegarde (.db)</a>
+</div>
+{% endblock %}

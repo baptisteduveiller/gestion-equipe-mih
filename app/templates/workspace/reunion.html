@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Réunion{% endblock %}
+{% block content %}
+<div class="flex between mb">
+  <h2 style="margin:0">Réunion</h2>
+  <button onclick="closeMeeting()">✅ Réunion terminée</button>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <h3>📋 Ordre du jour</h3>
+    <div id="agenda-content"></div>
+    <label class="mt">Notes personnelles</label>
+    <textarea id="agenda-notes" rows="4" onblur="saveNotes()"></textarea>
+  </div>
+
+  <div class="card">
+    <h3>📝 Compte-rendu (depuis la dernière réunion)</h3>
+    <div id="report-content"></div>
+    <label class="mt">Notes personnelles</label>
+    <textarea id="report-notes" rows="4" onblur="saveNotes()"></textarea>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/reunion.js"></script>
+{% endblock %}

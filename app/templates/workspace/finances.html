@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Finances{% endblock %}
+{% block content %}
+<h2>Tableau de bord financier</h2>
+
+<div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr))" id="finance-totals"></div>
+
+<div id="finance-alerts" class="mt"></div>
+
+<div class="section-title">Solde cumulé (réel vs estimé)</div>
+<div class="card">
+  <svg id="balance-chart" viewBox="0 0 900 300" style="width:100%;height:300px"></svg>
+  <div class="flex" style="font-size:12px;margin-top:6px">
+    <span><span style="display:inline-block;width:10px;height:10px;background:#2563eb;border-radius:50%"></span> Estimée</span>
+    <span><span style="display:inline-block;width:10px;height:10px;background:#16a34a;border-radius:50%"></span> Réelle</span>
+    <span><span style="display:inline-block;width:2px;height:10px;background:#ef4444"></span> Aujourd'hui</span>
+  </div>
+</div>
+
+<div class="section-title">Répartition par catégorie</div>
+<table class="card">
+  <thead><tr><th>Catégorie</th><th>Coût estimé</th><th>Coût réel</th><th>Revenu estimé</th><th>Revenu réel</th><th>Solde réel</th></tr></thead>
+  <tbody id="finance-by-category"></tbody>
+</table>
+
+<div class="section-title">Prévisions de revenus (hypothèses)</div>
+<div class="card">
+  <div class="flex wrap">
+    <input type="text" id="ff-label" placeholder="ex: Préventes">
+    <input type="number" id="ff-quantity" placeholder="Quantité" value="1">
+    <input type="number" id="ff-unit-price" placeholder="Prix unitaire" value="0">
+    <input type="date" id="ff-date">
+    <button type="button" onclick="addForecast()">Ajouter</button>
+  </div>
+  <table class="mt">
+    <thead><tr><th>Libellé</th><th>Quantité</th><th>Prix unit.</th><th>Montant</th><th>Date prévue</th><th></th></tr></thead>
+    <tbody id="forecasts-list"></tbody>
+  </table>
+</div>
+
+<div class="mt">
+  <a href="/finances/export.xlsx" class="btn secondary">📊 Exporter Excel</a>
+  <a href="/finances/export.pdf" class="btn secondary">📄 Exporter PDF</a>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/finance.js"></script>
+{% endblock %}

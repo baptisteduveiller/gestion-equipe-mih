@@ -1,0 +1,91 @@
+<div class="modal-overlay hidden" id="task-modal-overlay">
+  <div class="modal" style="max-width:640px">
+    <div class="flex between">
+      <h3 id="task-modal-title">Tâche</h3>
+      <button class="secondary" onclick="closeTaskModal()">✕</button>
+    </div>
+
+    <label>Nom</label>
+    <input type="text" id="tf-name">
+
+    <div class="two-col">
+      <div>
+        <label>Catégorie</label>
+        <select id="tf-category"></select>
+      </div>
+      <div>
+        <label>Durée (jours)</label>
+        <input type="number" id="tf-duration" min="0" step="0.5">
+      </div>
+    </div>
+
+    <label class="flex" style="margin-top:12px"><input type="checkbox" id="tf-milestone" style="width:auto"> Jalon (événement ponctuel, sans durée)</label>
+
+    <div class="section-title">Positionnement dans le temps</div>
+    <div class="flex wrap">
+      <label class="flex"><input type="radio" name="tf-timing-mode" id="tf-mode-independent" style="width:auto"> Dates fixes (indépendante)</label>
+      <label class="flex"><input type="radio" name="tf-timing-mode" id="tf-mode-before" style="width:auto"> Avant le jour J</label>
+      <label class="flex"><input type="radio" name="tf-timing-mode" id="tf-mode-after" style="width:auto"> Après le jour J</label>
+    </div>
+    <div id="tf-independent-fields" class="two-col mt hidden">
+      <div><label>Date de début</label><input type="date" id="tf-start-date"></div>
+      <div><label>Date de fin</label><input type="date" id="tf-end-date" readonly></div>
+    </div>
+    <div id="tf-anchor-fields" class="mt hidden">
+      <label id="tf-anchor-label">Doit finir X jours avant le jour J</label>
+      <input type="number" id="tf-anchor-offset" min="0">
+    </div>
+    <p class="muted" id="tf-computed-dates" style="font-size:12px"></p>
+
+    <div class="two-col">
+      <div><label>Heure de début (optionnel)</label><input type="time" id="tf-start-time"></div>
+      <div><label>Heure de fin (optionnel)</label><input type="time" id="tf-end-time"></div>
+    </div>
+
+    <div class="section-title">Avancement</div>
+    <div class="slider-row">
+      <input type="range" id="tf-progress" min="0" max="100" step="5">
+      <span id="tf-progress-val">0%</span>
+    </div>
+    <label>Statut</label>
+    <select id="tf-status">
+      <option value="todo">À faire</option>
+      <option value="in_progress">En cours</option>
+      <option value="done">Terminé</option>
+    </select>
+
+    <div class="section-title">Dépendances (démarre après la fin de...)</div>
+    <div id="tf-dependencies-list"></div>
+    <div class="flex mt">
+      <select id="tf-dep-select" style="flex:2"></select>
+      <input type="number" id="tf-dep-lag" placeholder="délai (j)" value="0" style="flex:1">
+      <button type="button" class="secondary" onclick="addDependency()">Ajouter</button>
+    </div>
+
+    <div class="section-title">Responsable(s) (organisateur)</div>
+    <div id="tf-responsibles"></div>
+
+    <div class="section-title">Personnes assignées (exécution)</div>
+    <div id="tf-assignments-list"></div>
+    <div class="flex mt">
+      <select id="tf-assign-select" style="flex:2"></select>
+      <button type="button" class="secondary" onclick="addAssignment()">Assigner</button>
+    </div>
+
+    <div class="section-title">Champs financiers (optionnels)</div>
+    <div class="two-col">
+      <div><label>Coût estimé</label><input type="number" step="0.01" id="tf-cost-estimated"></div>
+      <div><label>Coût réel</label><input type="number" step="0.01" id="tf-cost-actual"></div>
+      <div><label>Revenu estimé</label><input type="number" step="0.01" id="tf-revenue-estimated"></div>
+      <div><label>Revenu réel</label><input type="number" step="0.01" id="tf-revenue-actual"></div>
+    </div>
+
+    <div class="flex between mt" style="margin-top:20px">
+      <button type="button" class="secondary" onclick="openTaskChat()">💬 Chat de la tâche</button>
+      <div class="flex">
+        <button type="button" class="danger" onclick="deleteCurrentTask()">Supprimer</button>
+        <button type="button" onclick="saveTask()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Diagramme de Gantt{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/gantt.css">{% endblock %}
+{% block content %}
+<div class="flex between wrap mb">
+  <div class="flex wrap">
+    <button data-zoom="month" class="zoom-btn secondary">Mois</button>
+    <button data-zoom="week" class="zoom-btn secondary">Semaine</button>
+    <button data-zoom="day" class="zoom-btn secondary">Jour</button>
+    <button data-zoom="hour" class="zoom-btn secondary">Heure</button>
+    <button id="toggle-view" class="secondary">Vue liste</button>
+    <button id="color-mode-btn" class="secondary" data-mode="status">Couleur : statut</button>
+  </div>
+  <div class="flex wrap">
+    <button id="add-category-btn">+ Catégorie</button>
+    <button id="export-image-btn" class="secondary">🖼️ Export image</button>
+    <button id="export-pdf-btn" class="secondary">📄 Export PDF</button>
+  </div>
+</div>
+
+<div class="flex wrap mb" id="filters-bar">
+  <span class="muted" style="font-size:12px">Filtrer :</span>
+  <span class="pill-filter active" data-filter-type="responsible" data-value="">Tous</span>
+  {% for u in users %}
+  <span class="pill-filter" data-filter-type="responsible" data-value="user:{{ u.id }}">{{ u.name }}</span>
+  {% endfor %}
+  <span class="pill-filter" data-filter-type="responsible" data-value="unassigned">Non attribuées</span>
+  <span style="width:1px;background:var(--border);align-self:stretch"></span>
+  <span class="pill-filter" data-filter-type="status" data-value="todo">À faire</span>
+  <span class="pill-filter" data-filter-type="status" data-value="in_progress">En cours</span>
+  <span class="pill-filter" data-filter-type="status" data-value="done">Terminé</span>
+  <span class="pill-filter" data-filter-type="status" data-value="late">En retard</span>
+</div>
+
+<div id="gantt-container">
+  <div class="gantt-scroll" id="gantt-scroll">
+    <div class="gantt-inner" id="gantt-inner">
+      <div class="gantt-header-row" id="gantt-header-row"></div>
+      <div class="gantt-rows" id="gantt-rows"></div>
+      <svg id="gantt-arrows" class="gantt-arrows"></svg>
+      <div id="gantt-jourj-line" class="gantt-vline jourj"></div>
+      <div id="gantt-now-line" class="gantt-vline now"></div>
+    </div>
+  </div>
+</div>
+
+<div id="list-view" class="hidden">
+  <table class="card">
+    <thead><tr><th>Tâche</th><th>Catégorie</th><th>Début</th><th>Fin</th><th>Avancement</th><th>Statut</th><th>Responsable</th></tr></thead>
+    <tbody id="list-view-body"></tbody>
+  </table>
+</div>
+
+{% include "partials/task_modal.html" %}
+{% include "partials/domino_modal.html" %}
+{% endblock %}
+{% block scripts %}
+<script>
+window.CURRENT_USERS = [{% for u in users %}{id:{{ u.id }}, name:{{ u.name|tojson }}}{{ ',' if not loop.last }}{% endfor %}];
+window.CURRENT_VOLUNTEERS = [{% for v in volunteers %}{id:{{ v.id }}, name:{{ v.name|tojson }}}{{ ',' if not loop.last }}{% endfor %}];
+</script>
+<script src="/static/js/task-modal.js"></script>
+<script src="/static/js/gantt.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="/static/js/gantt-export.js"></script>
+{% endblock %}

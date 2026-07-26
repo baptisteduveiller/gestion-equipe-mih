@@ -1,0 +1,30 @@
+import os
+import secrets
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
+DATA_DIR.mkdir(exist_ok=True)
+
+DATABASE_PATH = DATA_DIR / "app.db"
+DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
+
+# Clé de session : persistée dans un fichier local pour rester stable entre
+# redémarrages (sinon toutes les sessions seraient invalidées à chaque reboot).
+_SECRET_FILE = DATA_DIR / "secret.key"
+if _SECRET_FILE.exists():
+    SECRET_KEY = _SECRET_FILE.read_text().strip()
+else:
+    SECRET_KEY = secrets.token_hex(32)
+    _SECRET_FILE.write_text(SECRET_KEY)
+
+# Organisateurs à préencoder au premier démarrage
+INITIAL_ORGANIZERS = [
+    {"name": "François", "email": "francois@example.com"},
+    {"name": "Baptiste", "email": "baptiste@example.com"},
+    {"name": "Marina", "email": "marina@example.com"},
+]
+DEFAULT_ADMIN_PASSWORD = "changeme123"
+
+VAPID_PRIVATE_KEY_FILE = DATA_DIR / "vapid_private.pem"
+VAPID_PUBLIC_KEY_FILE = DATA_DIR / "vapid_public.txt"

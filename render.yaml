@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: gestion-equipe
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+    # Disque persistant : indispensable pour que le fichier SQLite
+    # (dossier data/) survive aux redéploiements et aux redémarrages.
+    # Nécessite le plan "starter" (ou supérieur) sur Render, le plan
+    # "free" ne supporte pas les disques persistants.
+    disk:
+      name: data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1

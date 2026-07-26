@@ -1,0 +1,135 @@
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+
+from app.config import BASE_DIR
+from app.database import get_db
+from app.models.user import User
+from app.services.auth import hash_password, require_admin, verify_password
+
+router = APIRouter()
+templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
+
+
+@router.get("/login", response_class=HTMLResponse)
+def login_page(request: Request, next: str = "/app"):
+    return templates.TemplateResponse(
+        "login.html", {"request": request, "error": None, "next": next}
+    )
+
+
+@router.post("/login")
+def login_submit(
+    request: Request,
+    email: str = Form(...),
+    password: str = Form(...),
+    next: str = Form("/app"),
+    db: Session = Depends(get_db),
+):
+    user = db.query(User).filter(User.email == email.strip().lower()).first()
+    if not user or not verify_password(password, user.password_hash):
+        return templates.TemplateResponse(
+            "login.html",
+            {"request": request, "error": "Email ou mot de passe incorrect.", "next": next},
+            status_code=400,
+        )
+    request.session["user_id"] = user.id
+    return RedirectResponse(url=next or "/app", status_code=303)
+
+
+@router.get("/register", response_class=HTMLResponse)
+def register_page(request: Request):
+    return templates.TemplateResponse("register.html", {"request": request, "error": None})
+
+
+@router.post("/register")
+def register_submit(
+    request: Request,
+    name: str = Form(...),
+    email: str = Form(...),
+    password: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    email_norm = email.strip().lower()
+    if db.query(User).filter(User.email == email_norm).first():
+        return templates.TemplateResponse(
+            "register.html",
+            {"request": request, "error": "Un compte existe déjà avec cet email."},
+            status_code=400,
+        )
+    is_first_user = db.query(User).count() == 0
+    user = User(
+        name=name.strip(),
+        email=email_norm,
+        password_hash=hash_password(password),
+        is_admin=is_first_user,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    request.session["user_id"] = user.id
+    return RedirectResponse(url="/app", status_code=303)
+
+
+@router.post("/logout")
+def logout(request: Request):
+    request.session.clear()
+    return RedirectResponse(url="/login", status_code=303)
+
+
+@router.get("/members", response_class=HTMLResponse)
+def members_page(request: Request, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    users = db.query(User).order_by(User.name).all()
+    return templates.TemplateResponse(
+        "members.html", {"request": request, "users": users, "current_user": admin, "user": admin}
+    )
+
+
+@router.post("/members")
+def add_member(
+    request: Request,
+    name: str = Form(...),
+    email: str = Form(...),
+    password: str = Form(...),
+    is_admin: bool = Form(False),
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    email_norm = email.strip().lower()
+    if not db.query(User).filter(User.email == email_norm).first():
+        user = User(
+            name=name.strip(),
+            email=email_norm,
+            password_hash=hash_password(password),
+            is_admin=is_admin,
+        )
+        db.add(user)
+        db.commit()
+    return RedirectResponse(url="/members", status_code=303)
+
+
+@router.post("/members/{user_id}/toggle-admin")
+def toggle_admin(
+    user_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    user = db.get(User, user_id)
+    if user:
+        user.is_admin = not user.is_admin
+        db.commit()
+    return RedirectResponse(url="/members", status_code=303)
+
+
+@router.post("/members/{user_id}/delete")
+def delete_member(
+    user_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    user = db.get(User, user_id)
+    if user and user.id != admin.id:
+        db.delete(user)
+        db.commit()
+    return RedirectResponse(url="/members", status_code=303)

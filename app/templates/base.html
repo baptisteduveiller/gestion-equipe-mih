@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>{% block title %}Gestion de projets{% endblock %}</title>
+<link rel="stylesheet" href="/static/css/style.css">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#2563eb">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+{% block head %}{% endblock %}
+</head>
+<body>
+{% if current_project %}
+<header class="app-header">
+  <div>
+    <div class="brand">📋 Gestion d'équipe</div>
+    <div class="project-name">{{ current_project.name }} · Jour J : {{ current_project.jour_j_date.strftime('%d/%m/%Y') }}</div>
+  </div>
+  <nav>
+    <a href="/app" class="{{ 'active' if active_tab=='gantt' }}">Gantt</a>
+    <a href="/suivi" class="{{ 'active' if active_tab=='suivi' }}">Suivi</a>
+    <a href="/ressources" class="{{ 'active' if active_tab=='ressources' }}">Ressources</a>
+    <a href="/chat" class="{{ 'active' if active_tab=='chat' }}">Chat</a>
+    <a href="/finances" class="{{ 'active' if active_tab=='finances' }}">Finances</a>
+    <a href="/reunion" class="{{ 'active' if active_tab=='reunion' }}">Réunion</a>
+    <a href="/projects">Projets</a>
+    <a href="/members">Membres</a>
+    <a href="/backup">Sauvegarde</a>
+    <form method="post" action="/logout" style="display:inline"><button type="submit" class="secondary">Déconnexion</button></form>
+  </nav>
+</header>
+<div class="tabs">
+  <a href="/app" class="{{ 'active' if active_tab=='gantt' }}">Gantt</a>
+  <a href="/suivi" class="{{ 'active' if active_tab=='suivi' }}">Suivi</a>
+  <a href="/ressources" class="{{ 'active' if active_tab=='ressources' }}">Ressources</a>
+  <a href="/chat" class="{{ 'active' if active_tab=='chat' }}">Chat</a>
+  <a href="/finances" class="{{ 'active' if active_tab=='finances' }}">Finances</a>
+  <a href="/reunion" class="{{ 'active' if active_tab=='reunion' }}">Réunion</a>
+  <a href="/projects">Projets</a>
+  <a href="/members">Membres</a>
+  <a href="/backup">Sauvegarde</a>
+</div>
+{% elif user %}
+<header class="app-header">
+  <div class="brand">📋 Gestion d'équipe</div>
+  <nav style="display:flex;gap:6px">
+    <a href="/projects" style="display:inline-block">Projets</a>
+    <a href="/members" style="display:inline-block">Membres</a>
+    <form method="post" action="/logout" style="display:inline"><button type="submit" class="secondary">Déconnexion</button></form>
+  </nav>
+</header>
+{% endif %}
+<main class="content">
+{% block content %}{% endblock %}
+</main>
+<div class="toast-container" id="toast-container"></div>
+<script src="/static/js/app.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Chat{% endblock %}
+{% block content %}
+<div class="flex wrap mb">
+  <button class="secondary chat-channel-btn active" data-task-id="" data-task-name="Chat général">💬 Général</button>
+  {% if initial_task_id %}
+  <button class="secondary chat-channel-btn" data-task-id="{{ initial_task_id }}" data-task-name="{{ initial_task_name }}">📌 {{ initial_task_name }}</button>
+  {% endif %}
+</div>
+
+<div id="unread-mentions-box" class="card hidden mb" style="border-color:var(--warning)">
+  <strong>📬 Mentions non lues</strong>
+  <div id="unread-mentions-list"></div>
+</div>
+
+<div class="card" style="height:60vh;display:flex;flex-direction:column">
+  <div id="chat-messages" style="flex:1;overflow-y:auto;padding:8px"></div>
+  <form id="chat-form" class="flex" style="border-top:1px solid var(--border);padding-top:10px">
+    <input type="text" id="chat-input" placeholder="Écrire un message... (@nom pour mentionner)" autocomplete="off">
+    <button type="submit">Envoyer</button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+window.CURRENT_USER_ID = {{ user.id }};
+window.INITIAL_TASK_ID = {{ initial_task_id or 'null' }};
+</script>
+<script src="/static/js/chat.js"></script>
+{% endblock %}

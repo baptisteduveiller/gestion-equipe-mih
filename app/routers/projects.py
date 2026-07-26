@@ -1,0 +1,104 @@
+from datetime import date
+
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+
+from app.config import BASE_DIR
+from app.database import get_db
+from app.models.project import Project
+from app.models.user import User
+from app.services.auth import require_user
+from app.services.duplication import duplicate_project
+from app.services.fixtures import load_festival_fixture
+
+router = APIRouter()
+templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
+
+
+@router.get("/projects", response_class=HTMLResponse)
+def list_projects(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    projects = db.query(Project).order_by(Project.created_at).all()
+    current_id = request.session.get("current_project_id")
+    return templates.TemplateResponse(
+        "projects.html",
+        {"request": request, "projects": projects, "current_id": current_id, "user": user},
+    )
+
+
+@router.post("/projects/select/{project_id}")
+def select_project(project_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    project = db.get(Project, project_id)
+    if project:
+        request.session["current_project_id"] = project.id
+    return RedirectResponse(url="/app", status_code=303)
+
+
+@router.post("/projects/create")
+def create_project(
+    request: Request,
+    name: str = Form(...),
+    jour_j_date: date = Form(...),
+    load_fixture: bool = Form(False),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    project = Project(name=name.strip(), jour_j_date=jour_j_date)
+    db.add(project)
+    db.commit()
+    db.refresh(project)
+    if load_fixture:
+        load_festival_fixture(db, project)
+    request.session["current_project_id"] = project.id
+    return RedirectResponse(url="/app", status_code=303)
+
+
+@router.post("/projects/{project_id}/duplicate")
+def duplicate_project_route(
+    project_id: int,
+    request: Request,
+    new_name: str = Form(...),
+    new_jour_j_date: date = Form(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    source = db.get(Project, project_id)
+    if source:
+        new_project = duplicate_project(db, source, new_name.strip(), new_jour_j_date)
+        request.session["current_project_id"] = new_project.id
+    return RedirectResponse(url="/app", status_code=303)
+
+
+@router.post("/projects/{project_id}/delete")
+def delete_project(
+    project_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    project = db.get(Project, project_id)
+    if project:
+        if request.session.get("current_project_id") == project.id:
+            request.session.pop("current_project_id", None)
+        db.delete(project)
+        db.commit()
+    return RedirectResponse(url="/projects", status_code=303)
+
+
+@router.post("/projects/{project_id}/rename")
+def rename_project(
+    project_id: int,
+    name: str = Form(...),
+    jour_j_date: date = Form(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    project = db.get(Project, project_id)
+    if project:
+        project.name = name.strip()
+        project.jour_j_date = jour_j_date
+        db.commit()
+        from app.services.scheduler import apply_schedule
+        apply_schedule(db, project.id)
+    return RedirectResponse(url="/projects", status_code=303)

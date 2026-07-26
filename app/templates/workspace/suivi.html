@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Suivi des tâches{% endblock %}
+{% block content %}
+<div class="flex wrap mb" id="filters-bar">
+  <span class="muted" style="font-size:12px">Responsable :</span>
+  <span class="pill-filter active" data-filter-type="responsible" data-value="">Tous</span>
+  {% for u in users %}
+  <span class="pill-filter" data-filter-type="responsible" data-value="user:{{ u.id }}">{{ u.name }}</span>
+  {% endfor %}
+  <span class="pill-filter" data-filter-type="responsible" data-value="unassigned">Non attribuées</span>
+</div>
+
+<div class="section-title">🔴 En retard</div>
+<table class="card mb"><tbody id="suivi-late"></tbody></table>
+
+<div class="section-title">🔵 En cours</div>
+<table class="card mb"><tbody id="suivi-in-progress"></tbody></table>
+
+<div class="section-title flex between">
+  <span>🟢 À venir</span>
+  <span class="flex">
+    <span class="pill-filter active" data-filter-type="horizon" data-value="1">1 mois</span>
+    <span class="pill-filter" data-filter-type="horizon" data-value="3">3 mois</span>
+    <span class="pill-filter" data-filter-type="horizon" data-value="6">6 mois</span>
+  </span>
+</div>
+<table class="card mb"><tbody id="suivi-upcoming"></tbody></table>
+
+{% include "partials/task_modal.html" %}
+{% include "partials/domino_modal.html" %}
+{% endblock %}
+{% block scripts %}
+<script>
+window.CURRENT_USERS = [{% for u in users %}{id:{{ u.id }}, name:{{ u.name|tojson }}}{{ ',' if not loop.last }}{% endfor %}];
+window.CURRENT_VOLUNTEERS = [{% for v in volunteers %}{id:{{ v.id }}, name:{{ v.name|tojson }}}{{ ',' if not loop.last }}{% endfor %}];
+</script>
+<script src="/static/js/task-modal.js"></script>
+<script src="/static/js/suivi.js"></script>
+{% endblock %}

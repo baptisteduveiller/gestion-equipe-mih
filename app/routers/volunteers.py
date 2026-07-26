@@ -1,0 +1,238 @@
+from datetime import date, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+
+from app.config import BASE_DIR
+from app.database import get_db
+from app.models.project import Project
+from app.models.task import Task
+from app.models.user import User
+from app.models.volunteer import Volunteer, VolunteerUnavailability
+from app.schemas import UnavailabilityCreate, VolunteerCreate, VolunteerUpdate
+from app.services.auth import require_user
+from app.services.current_project import get_current_project
+
+router = APIRouter()
+templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
+
+
+def _task_hours(task: Task, custom_start=None, custom_end=None) -> float:
+    start_t = custom_start or task.start_time
+    end_t = custom_end or task.end_time
+    if start_t and end_t:
+        start_minutes = start_t.hour * 60 + start_t.minute
+        end_minutes = end_t.hour * 60 + end_t.minute
+        return max(end_minutes - start_minutes, 0) / 60
+    return task.duration_days * 8
+
+
+def serialize_volunteer(v: Volunteer, project: Project | None = None) -> dict:
+    total_hours = 0.0
+    assignment_count = 0
+    if project:
+        for task in project.tasks:
+            for a in task.assignments:
+                if a.volunteer_id == v.id:
+                    total_hours += _task_hours(task, a.custom_start_time, a.custom_end_time)
+                    assignment_count += 1
+    return {
+        "id": v.id,
+        "name": v.name,
+        "phone": v.phone,
+        "email": v.email,
+        "skills": v.skills,
+        "notes": v.notes,
+        "total_hours": round(total_hours, 1),
+        "assignment_count": assignment_count,
+        "unavailabilities": [
+            {"id": u.id, "start_date": u.start_date.isoformat(), "end_date": u.end_date.isoformat(), "reason": u.reason}
+            for u in v.unavailabilities
+        ],
+    }
+
+
+@router.get("/ressources", response_class=HTMLResponse)
+def ressources_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+    project: Project = Depends(get_current_project),
+):
+    users = db.query(User).order_by(User.name).all()
+    return templates.TemplateResponse(
+        "workspace/ressources.html",
+        {
+            "request": request,
+            "user": user,
+            "current_project": project,
+            "active_tab": "ressources",
+            "users": users,
+        },
+    )
+
+
+@router.get("/api/volunteers")
+def list_volunteers(db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    volunteers = db.query(Volunteer).order_by(Volunteer.name).all()
+    return [serialize_volunteer(v, project) for v in volunteers]
+
+
+@router.get("/api/volunteers/{volunteer_id}/tasks")
+def volunteer_tasks(volunteer_id: int, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    volunteer = db.get(Volunteer, volunteer_id)
+    if not volunteer:
+        raise HTTPException(404)
+    results = []
+    for task in project.tasks:
+        for a in task.assignments:
+            if a.volunteer_id == volunteer_id:
+                start_t = a.custom_start_time or task.start_time
+                end_t = a.custom_end_time or task.end_time
+                results.append({
+                    "task_id": task.id,
+                    "task_name": task.name,
+                    "start_date": task.start_date.isoformat() if task.start_date else None,
+                    "end_date": task.end_date.isoformat() if task.end_date else None,
+                    "start_time": start_t.isoformat() if start_t else None,
+                    "end_time": end_t.isoformat() if end_t else None,
+                    "availability_status": a.availability_status.value,
+                    "responsibles": [r.user.name for r in task.responsibles],
+                })
+    return results
+
+
+@router.post("/api/volunteers")
+def create_volunteer(payload: VolunteerCreate, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    v = Volunteer(**payload.model_dump())
+    db.add(v)
+    db.commit()
+    db.refresh(v)
+    return serialize_volunteer(v)
+
+
+@router.patch("/api/volunteers/{volunteer_id}")
+def update_volunteer(volunteer_id: int, payload: VolunteerUpdate, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    v = db.get(Volunteer, volunteer_id)
+    if not v:
+        raise HTTPException(404)
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(v, field, value)
+    db.commit()
+    return serialize_volunteer(v, project)
+
+
+@router.delete("/api/volunteers/{volunteer_id}")
+def delete_volunteer(volunteer_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    v = db.get(Volunteer, volunteer_id)
+    if v:
+        db.delete(v)
+        db.commit()
+    return {"ok": True}
+
+
+@router.post("/api/volunteers/{volunteer_id}/unavailabilities")
+def add_unavailability(volunteer_id: int, payload: UnavailabilityCreate, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    v = db.get(Volunteer, volunteer_id)
+    if not v:
+        raise HTTPException(404)
+    db.add(VolunteerUnavailability(volunteer_id=volunteer_id, **payload.model_dump()))
+    db.commit()
+    return serialize_volunteer(v, project)
+
+
+@router.delete("/api/volunteers/{volunteer_id}/unavailabilities/{unavail_id}")
+def remove_unavailability(volunteer_id: int, unavail_id: int, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    u = db.get(VolunteerUnavailability, unavail_id)
+    if u and u.volunteer_id == volunteer_id:
+        db.delete(u)
+        db.commit()
+    v = db.get(Volunteer, volunteer_id)
+    return serialize_volunteer(v, project)
+
+
+@router.get("/api/volunteers/{volunteer_id}/email-draft")
+def email_draft(volunteer_id: int, task_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    volunteer = db.get(Volunteer, volunteer_id)
+    task = db.get(Task, task_id)
+    if not volunteer or not task:
+        raise HTTPException(404)
+    assignment = next((a for a in task.assignments if a.volunteer_id == volunteer_id), None)
+    start_t = (assignment.custom_start_time if assignment else None) or task.start_time
+    end_t = (assignment.custom_end_time if assignment else None) or task.end_time
+    horaire = f"{start_t.strftime('%Hh%M')} - {end_t.strftime('%Hh%M')}" if start_t and end_t else "toute la journée"
+    responsible = task.responsibles[0].user if task.responsibles else None
+
+    first_name = volunteer.name.split(" ")[0]
+    date_str = task.start_date.strftime("%d/%m/%Y") if task.start_date else "date à confirmer"
+    body_lines = [
+        f"Bonjour {first_name},",
+        "",
+        f"Peux-tu confirmer ta disponibilité pour la tâche suivante ?",
+        f"- Tâche : {task.name}",
+        f"- Date : {date_str}",
+        f"- Horaire : {horaire}",
+        "",
+        "Merci de me répondre pour confirmer ou signaler une indisponibilité.",
+        "",
+        "Cordialement,",
+    ]
+    if responsible:
+        body_lines.append(responsible.name)
+        if responsible.phone:
+            body_lines.append(responsible.phone)
+        body_lines.append(responsible.email)
+
+    return {
+        "to": volunteer.email,
+        "subject": f"Disponibilité - {task.name}",
+        "body": "\n".join(body_lines),
+    }
+
+
+@router.get("/ressources/rapport/par-benevole", response_class=HTMLResponse)
+def report_by_volunteer(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    volunteers = db.query(Volunteer).order_by(Volunteer.name).all()
+    data = []
+    for v in volunteers:
+        tasks = []
+        for task in project.tasks:
+            for a in task.assignments:
+                if a.volunteer_id == v.id:
+                    start_t = a.custom_start_time or task.start_time
+                    end_t = a.custom_end_time or task.end_time
+                    tasks.append({
+                        "name": task.name,
+                        "date": task.start_date,
+                        "horaire": f"{start_t.strftime('%H:%M')} - {end_t.strftime('%H:%M')}" if start_t and end_t else "",
+                        "responsible": ", ".join(r.user.name for r in task.responsibles),
+                    })
+        if tasks:
+            data.append({"volunteer": v, "tasks": tasks})
+    return templates.TemplateResponse(
+        "reports/par_benevole.html", {"request": request, "data": data, "project": project}
+    )
+
+
+@router.get("/ressources/rapport/par-tache", response_class=HTMLResponse)
+def report_by_task(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    tasks_data = []
+    for task in sorted(project.tasks, key=lambda t: (t.start_date or date.max)):
+        if not task.assignments:
+            continue
+        people = []
+        for a in task.assignments:
+            name = a.user.name if a.user else a.volunteer.name
+            people.append(name)
+        tasks_data.append({
+            "name": task.name,
+            "date": task.start_date,
+            "start_time": task.start_time,
+            "responsible": ", ".join(r.user.name for r in task.responsibles),
+            "people": people,
+        })
+    return templates.TemplateResponse(
+        "reports/par_tache.html", {"request": request, "tasks": tasks_data, "project": project}
+    )

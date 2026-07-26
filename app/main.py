@@ -1,0 +1,69 @@
+from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
+
+from app.config import BASE_DIR, SECRET_KEY
+from app.database import Base, engine, SessionLocal
+from app.services.auth import NotAuthenticated
+from app.services.current_project import NoProjectSelected
+from app.services.bootstrap import run_bootstrap
+
+import app.models  # noqa: F401  (enregistre tous les modèles sur Base)
+
+app = FastAPI(title="Gestion de projets d'équipe")
+
+app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY, same_site="lax", max_age=60 * 60 * 24 * 30)
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "app" / "static")), name="static")
+
+
+@app.on_event("startup")
+def on_startup():
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        run_bootstrap(db)
+    finally:
+        db.close()
+
+
+@app.exception_handler(NotAuthenticated)
+async def not_authenticated_handler(request: Request, exc: NotAuthenticated):
+    return RedirectResponse(url=f"/login?next={request.url.path}", status_code=303)
+
+
+@app.exception_handler(NoProjectSelected)
+async def no_project_handler(request: Request, exc: NoProjectSelected):
+    return RedirectResponse(url="/projects", status_code=303)
+
+
+from app.routers import (  # noqa: E402
+    auth as auth_router,
+    projects as projects_router,
+    tasks as tasks_router,
+    gantt as gantt_router,
+    suivi as suivi_router,
+    volunteers as volunteers_router,
+    chat as chat_router,
+    finance as finance_router,
+    meeting as meeting_router,
+    backup as backup_router,
+    pwa as pwa_router,
+)
+
+app.include_router(auth_router.router)
+app.include_router(projects_router.router)
+app.include_router(gantt_router.router)
+app.include_router(suivi_router.router)
+app.include_router(tasks_router.router)
+app.include_router(volunteers_router.router)
+app.include_router(chat_router.router)
+app.include_router(finance_router.router)
+app.include_router(meeting_router.router)
+app.include_router(backup_router.router)
+app.include_router(pwa_router.router)
+
+
+@app.get("/")
+def index():
+    return RedirectResponse(url="/app")

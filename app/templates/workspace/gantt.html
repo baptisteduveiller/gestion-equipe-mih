@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Diagramme de Gantt{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/css/gantt.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/gantt.css?v={{ ASSET_V }}">{% endblock %}
 {% block content %}
 <div class="flex between wrap mb toolbar-groups">
   <div class="flex wrap" style="align-items:flex-end;gap:18px">
@@ -77,9 +77,9 @@
 window.CURRENT_USERS = [{% for u in users %}{id:{{ u.id }}, name:{{ u.name|tojson }}}{{ ',' if not loop.last }}{% endfor %}];
 window.CURRENT_VOLUNTEERS = [{% for v in volunteers %}{id:{{ v.id }}, name:{{ v.name|tojson }}}{{ ',' if not loop.last }}{% endfor %}];
 </script>
-<script src="/static/js/task-modal.js"></script>
-<script src="/static/js/gantt.js"></script>
+<script src="/static/js/task-modal.js?v={{ ASSET_V }}"></script>
+<script src="/static/js/gantt.js?v={{ ASSET_V }}"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="/static/js/gantt-export.js"></script>
+<script src="/static/js/gantt-export.js?v={{ ASSET_V }}"></script>
 {% endblock %}

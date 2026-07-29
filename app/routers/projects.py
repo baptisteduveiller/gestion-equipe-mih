@@ -2,11 +2,10 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
-from app.config import BASE_DIR
 from app.database import get_db
+from app.templating import templates
 from app.models.project import Project
 from app.models.user import User
 from app.services.auth import require_admin, require_user
@@ -14,7 +13,6 @@ from app.services.duplication import duplicate_project
 from app.services.fixtures import load_festival_fixture
 
 router = APIRouter()
-templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
 
 @router.get("/projects", response_class=HTMLResponse)

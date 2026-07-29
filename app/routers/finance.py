@@ -3,12 +3,11 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.config import BASE_DIR
 from app.database import get_db
+from app.templating import templates
 from app.models.finance import RevenueForecast
 from app.models.project import Project
 from app.models.user import User
@@ -16,7 +15,6 @@ from app.services.auth import require_user
 from app.services.current_project import get_current_project
 
 router = APIRouter()
-templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
 DEVIATION_THRESHOLD = 0.15
 

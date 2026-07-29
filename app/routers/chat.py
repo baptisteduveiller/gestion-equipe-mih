@@ -2,11 +2,10 @@ import re
 
 from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
-from app.config import BASE_DIR
 from app.database import SessionLocal, get_db
+from app.templating import templates
 from app.models.chat import ChatMessage, Mention
 from app.models.project import Project
 from app.models.task import Task
@@ -17,7 +16,6 @@ from app.services.current_project import get_current_project
 from app.services.push import send_push_to_user
 
 router = APIRouter()
-templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
 
 def serialize_message(m: ChatMessage) -> dict:

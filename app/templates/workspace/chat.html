@@ -28,5 +28,5 @@ window.CURRENT_USER_ID = {{ user.id }};
 window.INITIAL_TASK_ID = {{ initial_task_id or 'null' }};
 window.CURRENT_USERS = [{% for u in users %}{id:{{ u.id }}, name:{{ u.name|tojson }}}{{ ',' if not loop.last }}{% endfor %}];
 </script>
-<script src="/static/js/chat.js"></script>
+<script src="/static/js/chat.js?v={{ ASSET_V }}"></script>
 {% endblock %}

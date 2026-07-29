@@ -2,11 +2,10 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
-from app.config import BASE_DIR
 from app.database import get_db
+from app.templating import templates
 from app.models.project import Project
 from app.models.task import Task
 from app.models.user import User
@@ -17,7 +16,6 @@ from app.services.auth import require_user
 from app.services.current_project import get_current_project
 
 router = APIRouter()
-templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
 
 def _task_hours(task: Task, custom_start=None, custom_end=None) -> float:

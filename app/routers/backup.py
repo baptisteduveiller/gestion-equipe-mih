@@ -6,16 +6,15 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse, HTMLResponse
-from fastapi.templating import Jinja2Templates
 
-from app.config import BASE_DIR, DATABASE_PATH
+from app.config import DATABASE_PATH
+from app.templating import templates
 from app.models.project import Project
 from app.models.user import User
 from app.services.auth import require_user
 from app.services.current_project import get_current_project
 
 router = APIRouter()
-templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
 
 @router.get("/backup", response_class=HTMLResponse)

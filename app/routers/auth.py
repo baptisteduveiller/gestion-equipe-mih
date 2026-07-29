@@ -1,16 +1,14 @@
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.config import BASE_DIR
 from app.database import get_db
+from app.templating import templates
 from app.models.user import User
 from app.services.auth import hash_password, require_admin, verify_password
 
 router = APIRouter()
-templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
 
 @router.get("/login", response_class=HTMLResponse)

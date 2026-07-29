@@ -2,12 +2,11 @@ from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.config import BASE_DIR
 from app.database import get_db
+from app.templating import templates
 from app.models.activity_log import ActivityLogEntry
 from app.models.chat import ChatMessage
 from app.models.meeting import MeetingNote, MeetingPeriod
@@ -18,7 +17,6 @@ from app.services.auth import require_user
 from app.services.current_project import get_current_project
 
 router = APIRouter()
-templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
 UPCOMING_HORIZON_DAYS = 14
 

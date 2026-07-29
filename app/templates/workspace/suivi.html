@@ -16,12 +16,16 @@
 <div class="section-title">🔵 En cours</div>
 <table class="card mb"><tbody id="suivi-in-progress"></tbody></table>
 
-<div class="section-title flex between">
+<div class="section-title flex between wrap">
   <span>🟢 À venir</span>
-  <span class="flex">
+  <span class="flex wrap">
     <span class="pill-filter active" data-filter-type="horizon" data-value="1">1 mois</span>
     <span class="pill-filter" data-filter-type="horizon" data-value="3">3 mois</span>
     <span class="pill-filter" data-filter-type="horizon" data-value="6">6 mois</span>
+    <span class="flex" style="font-size:12px;align-items:center;gap:4px">
+      <span class="muted">jusqu'au</span>
+      <input type="date" id="horizon-date-picker" style="width:auto">
+    </span>
   </span>
 </div>
 <table class="card mb"><tbody id="suivi-upcoming"></tbody></table>

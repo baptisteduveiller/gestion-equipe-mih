@@ -1,6 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
@@ -8,8 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.config import BASE_DIR
 from app.database import get_db
+from app.models.activity_log import ActivityLogEntry
 from app.models.chat import ChatMessage
-from app.models.meeting import MeetingPeriod
+from app.models.meeting import MeetingNote, MeetingPeriod
 from app.models.project import Project
 from app.models.task import AvailabilityStatus, Task
 from app.models.user import User
@@ -22,9 +23,20 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 UPCOMING_HORIZON_DAYS = 14
 
 
-class NotesUpdate(BaseModel):
-    agenda_notes: str | None = None
-    report_notes: str | None = None
+class NoteCreate(BaseModel):
+    section: str  # "agenda" | "report"
+    content: str
+
+
+class NoteUpdate(BaseModel):
+    content: str
+
+
+def _serialize_notes(period: MeetingPeriod, section: str) -> list[dict]:
+    return [
+        {"id": n.id, "content": n.content, "created_at": n.created_at.isoformat()}
+        for n in period.notes if n.section == section
+    ]
 
 
 def _get_or_create_current_period(db: Session, project: Project) -> MeetingPeriod:
@@ -93,7 +105,7 @@ def get_agenda(db: Session = Depends(get_db), user: User = Depends(require_user)
 
     return {
         "period_started_at": period.started_at.isoformat(),
-        "agenda_notes": period.agenda_notes or "",
+        "notes": _serialize_notes(period, "agenda"),
         "late_tasks": late_tasks,
         "upcoming_tasks": upcoming_tasks,
         "unassigned_tasks": unassigned_tasks,
@@ -104,42 +116,73 @@ def get_agenda(db: Session = Depends(get_db), user: User = Depends(require_user)
 
 @router.get("/api/meeting/report")
 def get_report(db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    """Compte-rendu basé sur le journal d'activité (voir /journal) : toutes
+    les entrées depuis la dernière réunion, disponibles en vue
+    chronologique brute ou regroupée (par organisateur), au choix du
+    frontend. Aucune IA/reformulation : un simple regroupement structuré."""
     period = _get_or_create_current_period(db, project)
     since = _last_closed_period_end(db, project) or period.started_at
-
     since_naive = since.replace(tzinfo=None) if since.tzinfo else since
-    created_tasks = [t for t in project.tasks if t.created_at >= since_naive]
-    modified_tasks = [
-        t for t in project.tasks
-        if t.updated_at >= since_naive and t not in created_tasks
-    ]
+
+    entries = (
+        db.query(ActivityLogEntry)
+        .filter(ActivityLogEntry.project_id == project.id, ActivityLogEntry.created_at >= since_naive)
+        .order_by(ActivityLogEntry.created_at.asc())
+        .all()
+    )
     messages_count = (
         db.query(ChatMessage)
         .filter(ChatMessage.project_id == project.id, ChatMessage.created_at >= since_naive)
         .count()
     )
-    done_since = [
-        t for t in project.tasks
-        if t.status.value == "done" and t.updated_at >= since_naive
-    ]
 
     return {
         "since": since.isoformat(),
-        "report_notes": period.report_notes or "",
-        "created_tasks": [{"id": t.id, "name": t.name} for t in created_tasks],
-        "modified_tasks": [{"id": t.id, "name": t.name} for t in modified_tasks],
-        "done_tasks": [{"id": t.id, "name": t.name} for t in done_since],
+        "notes": _serialize_notes(period, "report"),
+        "entries": [
+            {
+                "id": e.id,
+                "created_at": e.created_at.isoformat(),
+                "user_name": e.user.name if e.user else "Système",
+                "action": e.action,
+                "description": e.description,
+                "link_type": e.link_type,
+                "link_id": e.link_id,
+            }
+            for e in entries
+        ],
         "messages_count": messages_count,
     }
 
 
 @router.post("/api/meeting/notes")
-def update_notes(payload: NotesUpdate, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+def add_note(payload: NoteCreate, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    if payload.section not in ("agenda", "report"):
+        raise HTTPException(400, "section invalide")
     period = _get_or_create_current_period(db, project)
-    if payload.agenda_notes is not None:
-        period.agenda_notes = payload.agenda_notes
-    if payload.report_notes is not None:
-        period.report_notes = payload.report_notes
+    note = MeetingNote(meeting_period_id=period.id, section=payload.section, content=payload.content)
+    db.add(note)
+    db.commit()
+    db.refresh(note)
+    return {"id": note.id, "content": note.content, "created_at": note.created_at.isoformat()}
+
+
+@router.patch("/api/meeting/notes/{note_id}")
+def update_note(note_id: int, payload: NoteUpdate, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    note = db.get(MeetingNote, note_id)
+    if not note or note.period.project_id != project.id:
+        raise HTTPException(404)
+    note.content = payload.content
+    db.commit()
+    return {"ok": True}
+
+
+@router.delete("/api/meeting/notes/{note_id}")
+def delete_note(note_id: int, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    note = db.get(MeetingNote, note_id)
+    if not note or note.period.project_id != project.id:
+        raise HTTPException(404)
+    db.delete(note)
     db.commit()
     return {"ok": True}
 
@@ -153,3 +196,55 @@ def close_meeting(db: Session = Depends(get_db), user: User = Depends(require_us
     db.add(new_period)
     db.commit()
     return {"ok": True}
+
+
+@router.get("/reunion/export.pdf")
+def export_meeting_pdf(db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    import io
+    from fastapi.responses import StreamingResponse
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.lib.units import cm
+    from reportlab.platypus import ListFlowable, ListItem, Paragraph, SimpleDocTemplate, Spacer
+
+    agenda = get_agenda(db=db, user=user, project=project)
+    report = get_report(db=db, user=user, project=project)
+
+    styles = getSampleStyleSheet()
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4)
+    elements = [Paragraph(f"Réunion — {project.name}", styles["Title"]), Spacer(1, 0.4 * cm)]
+
+    def bullet_list(items):
+        if not items:
+            return Paragraph("<i>Rien à signaler.</i>", styles["Normal"])
+        return ListFlowable([ListItem(Paragraph(str(i), styles["Normal"])) for i in items], bulletType="bullet")
+
+    elements.append(Paragraph("Ordre du jour", styles["Heading1"]))
+    elements.append(Paragraph("Tâches en retard", styles["Heading3"]))
+    elements.append(bullet_list([t["name"] for t in agenda["late_tasks"]]))
+    elements.append(Paragraph("Tâches à venir (14 jours)", styles["Heading3"]))
+    elements.append(bullet_list([t["name"] for t in agenda["upcoming_tasks"]]))
+    elements.append(Paragraph("Tâches sans responsable", styles["Heading3"]))
+    elements.append(bullet_list([t["name"] for t in agenda["unassigned_tasks"]]))
+    elements.append(Paragraph("Disponibilités à confirmer", styles["Heading3"]))
+    elements.append(bullet_list([f"{t['person']} — {t['task_name']}" for t in agenda["to_confirm"]]))
+    elements.append(Paragraph("Alertes budgétaires", styles["Heading3"]))
+    elements.append(bullet_list([f"{a['category']} : écart de {a['deviation_percent']}%" for a in agenda["budget_alerts"]]))
+    if agenda["notes"]:
+        elements.append(Paragraph("Notes personnelles", styles["Heading3"]))
+        elements.append(bullet_list([n["content"] for n in agenda["notes"]]))
+
+    elements.append(Spacer(1, 0.6 * cm))
+    elements.append(Paragraph("Compte-rendu", styles["Heading1"]))
+    elements.append(Paragraph(f"Depuis le {report['since'][:16].replace('T', ' ')}", styles["Normal"]))
+    elements.append(bullet_list([e["description"] for e in report["entries"]]))
+    elements.append(Paragraph(f"{report['messages_count']} message(s) dans le chat", styles["Normal"]))
+    if report["notes"]:
+        elements.append(Paragraph("Notes personnelles", styles["Heading3"]))
+        elements.append(bullet_list([n["content"] for n in report["notes"]]))
+
+    doc.build(elements)
+    buf.seek(0)
+    filename = f"reunion_{project.name.replace(' ', '_')}.pdf"
+    return StreamingResponse(buf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{filename}"'})

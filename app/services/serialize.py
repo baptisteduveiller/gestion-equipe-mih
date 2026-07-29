@@ -19,6 +19,7 @@ def serialize_task(task: Task) -> dict:
         "parent_task_id": task.parent_task_id,
         "name": task.name,
         "duration_days": task.duration_days,
+        "duration_unit": task.duration_unit,
         "start_date": task.start_date.isoformat() if task.start_date else None,
         "end_date": task.end_date.isoformat() if task.end_date else None,
         "start_time": task.start_time.isoformat() if task.start_time else None,

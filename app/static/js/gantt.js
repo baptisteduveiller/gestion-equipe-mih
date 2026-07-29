@@ -3,12 +3,12 @@ let ganttData = null;
 let zoom = "day";
 let colorMode = "status";
 let viewMode = "gantt";
-let filters = { responsible: "", status: "" };
+let filters = { responsible: new Set(), status: "" };
 let hourViewCenter = startOfDay(new Date());
 // currentTaskId / creatingTaskContext / pendingConfirmAction sont définis dans task-modal.js (module partagé)
 
 const ROW_HEIGHT = 34;
-const SIDEBAR_WIDTH = 220;
+let SIDEBAR_WIDTH = parseInt(localStorage.getItem("ganttSidebarWidth") || "220");
 
 const PX_PER_DAY = { month: 7, week: 22, day: 52 };
 const PX_PER_HOUR = 34;
@@ -46,11 +46,15 @@ function buildRows() {
       if (filters.status === "late") { if (t.display_status !== "late") return false; }
       else if (t.status !== filters.status) return false;
     }
-    if (filters.responsible === "unassigned") {
-      if (t.responsibles.length > 0) return false;
-    } else if (filters.responsible.startsWith("user:")) {
-      const uid = parseInt(filters.responsible.split(":")[1]);
-      if (!t.responsibles.some(r => r.user_id === uid)) return false;
+    if (filters.responsible.size > 0) {
+      // Sélection multiple : la tâche correspond si elle matche AU MOINS
+      // un des responsables (ou "non attribuées") cochés.
+      const matchesAny = [...filters.responsible].some(value => {
+        if (value === "unassigned") return t.responsibles.length === 0;
+        const uid = parseInt(value.split(":")[1]);
+        return t.responsibles.some(r => r.user_id === uid);
+      });
+      if (!matchesAny) return false;
     }
     return true;
   }
@@ -62,7 +66,7 @@ function buildRows() {
     return taskMatchesFilter(t) || childMatches;
   }
 
-  const hasActiveFilter = !!(filters.status || filters.responsible);
+  const hasActiveFilter = !!(filters.status || filters.responsible.size > 0);
 
   function addTaskRow(t, depth) {
     if (hasActiveFilter && !collectVisibleTaskIds(t)) return;
@@ -125,6 +129,7 @@ function render() {
   }
   document.getElementById("gantt-container").classList.remove("hidden");
   document.getElementById("list-view").classList.add("hidden");
+  document.getElementById("gantt-inner").style.setProperty("--sidebar-width", SIDEBAR_WIDTH + "px");
 
   const rows = buildRows();
   const range = computeRange();
@@ -142,6 +147,10 @@ function renderHeader(range, width) {
   const sidebar = document.createElement("div");
   sidebar.className = "gantt-sidebar-cell header";
   sidebar.textContent = "Catégories / Tâches";
+  const resizeHandle = document.createElement("div");
+  resizeHandle.className = "gantt-sidebar-resize-handle";
+  attachSidebarResize(resizeHandle);
+  sidebar.appendChild(resizeHandle);
   el.appendChild(sidebar);
 
   const timeline = document.createElement("div");
@@ -188,6 +197,28 @@ function renderHeader(range, width) {
     }
   }
   el.appendChild(timeline);
+}
+
+function attachSidebarResize(handle) {
+  let dragging = false, startX = 0, startWidth = 0;
+  handle.addEventListener("mousedown", (e) => {
+    dragging = true;
+    startX = e.clientX;
+    startWidth = SIDEBAR_WIDTH;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    SIDEBAR_WIDTH = Math.max(120, Math.min(500, startWidth + (e.clientX - startX)));
+    document.getElementById("gantt-inner").style.setProperty("--sidebar-width", SIDEBAR_WIDTH + "px");
+  });
+  document.addEventListener("mouseup", () => {
+    if (!dragging) return;
+    dragging = false;
+    localStorage.setItem("ganttSidebarWidth", String(SIDEBAR_WIDTH));
+    render();
+  });
 }
 
 function periodDiv(x, w, label, sub) {
@@ -283,10 +314,10 @@ function renderRows(rows, range, width) {
         if (t.is_milestone) {
           const x = dateToX(parseISODate(t.start_date), range);
           const m = document.createElement("div");
-          m.className = "gantt-milestone";
+          m.className = "gantt-milestone" + (t.is_critical ? " critical" : "");
           m.style.left = (x - 10) + "px";
           m.style.background = colorMode === "responsible" ? responsibleColor(t) : null;
-          m.title = t.name;
+          m.title = t.name + (t.is_critical ? " (chemin critique)" : "");
           m.onclick = () => openTaskModal(t.id);
           timelineCell.appendChild(m);
         } else {
@@ -315,11 +346,12 @@ function buildBar(t, range) {
   }
 
   const bar = document.createElement("div");
-  bar.className = "gantt-bar " + statusClass(t);
+  bar.className = "gantt-bar " + statusClass(t) + (t.is_critical ? " critical" : "");
   bar.style.left = x + "px";
   bar.style.width = w + "px";
   if (colorMode === "responsible") bar.style.background = responsibleColor(t);
   bar.dataset.taskId = t.id;
+  if (t.is_critical) bar.title = "Sur le chemin critique : tout retard ici retarde le jour J";
 
   const progress = document.createElement("div");
   progress.className = "gantt-bar-progress";
@@ -371,7 +403,7 @@ function renderArrows(rows, range, width) {
   const totalHeight = rows.length * ROW_HEIGHT + 4;
   svg.setAttribute("width", SIDEBAR_WIDTH + width);
   svg.setAttribute("height", totalHeight);
-  svg.innerHTML = '<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><polygon points="0 0, 7 3, 0 6" fill="#94a3b8"/></marker></defs>';
+  svg.innerHTML = '<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><polygon points="0 0, 7 3, 0 6" fill="#475569"/></marker></defs>';
 
   const rowIndexByTaskId = {};
   rows.forEach((r, idx) => { if (r.type === "task") rowIndexByTaskId[r.item.id] = idx; });
@@ -391,11 +423,22 @@ function renderArrows(rows, range, width) {
       const x2 = SIDEBAR_WIDTH + dateToX(parseISODate(t.start_date), range);
       const y2 = succIdx * ROW_HEIGHT + ROW_HEIGHT / 2;
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      const midX = x1 + Math.max((x2 - x1) / 2, 10);
-      path.setAttribute("d", `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`);
-      path.setAttribute("stroke", "#94a3b8");
+      // Style "coudé" façon Microsoft Project : sort à droite de la barre
+      // précédente, descend/monte au niveau de la ligne suivante, puis
+      // rejoint horizontalement le début de la barre suivante.
+      const standoff = 10;
+      let d;
+      if (x2 - standoff >= x1) {
+        const midX = x2 - standoff;
+        d = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
+      } else {
+        const outX = x1 + standoff;
+        d = `M ${x1} ${y1} L ${outX} ${y1} L ${outX} ${y2} L ${x2} ${y2}`;
+      }
+      path.setAttribute("d", d);
+      path.setAttribute("stroke", "#475569");
       path.setAttribute("fill", "none");
-      path.setAttribute("stroke-width", "1.5");
+      path.setAttribute("stroke-width", "1.75");
       path.setAttribute("marker-end", "url(#arrowhead)");
       svg.appendChild(path);
     }
@@ -523,26 +566,48 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".zoom-btn").forEach(btn => {
     btn.addEventListener("click", () => { zoom = btn.dataset.zoom; render(); });
   });
-  document.getElementById("toggle-view").addEventListener("click", () => {
-    viewMode = viewMode === "gantt" ? "list" : "gantt";
-    document.getElementById("toggle-view").textContent = viewMode === "gantt" ? "Vue liste" : "Vue Gantt";
-    render();
+  document.querySelectorAll(".view-toggle-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      viewMode = btn.dataset.view;
+      document.querySelectorAll(".view-toggle-btn").forEach(b => b.classList.toggle("active", b === btn));
+      render();
+    });
   });
-  document.getElementById("color-mode-btn").addEventListener("click", (e) => {
-    colorMode = colorMode === "status" ? "responsible" : "status";
-    e.target.textContent = "Couleur : " + (colorMode === "status" ? "statut" : "responsable");
+  document.getElementById("color-mode-select").addEventListener("change", (e) => {
+    colorMode = e.target.value;
     render();
   });
   document.getElementById("add-category-btn").addEventListener("click", async () => {
     const name = prompt("Nom de la catégorie :");
     if (name) { await apiFetch("/api/categories", { method: "POST", body: JSON.stringify({ name }) }); await loadGanttData(); }
   });
-  document.querySelectorAll(".pill-filter").forEach(pill => {
+  document.querySelectorAll('.pill-filter[data-filter-type="status"]').forEach(pill => {
     pill.addEventListener("click", () => {
-      const type = pill.dataset.filterType;
-      document.querySelectorAll(`.pill-filter[data-filter-type="${type}"]`).forEach(p => p.classList.remove("active"));
+      document.querySelectorAll('.pill-filter[data-filter-type="status"]').forEach(p => p.classList.remove("active"));
       pill.classList.add("active");
-      filters[type] = pill.dataset.value;
+      filters.status = pill.dataset.value;
+      render();
+    });
+  });
+  document.querySelectorAll('.pill-filter[data-filter-type="responsible"]').forEach(pill => {
+    pill.addEventListener("click", () => {
+      const value = pill.dataset.value;
+      const allPill = document.querySelector('.pill-filter[data-filter-type="responsible"][data-value=""]');
+      if (value === "") {
+        // "Tous" : réinitialise la sélection
+        filters.responsible.clear();
+        document.querySelectorAll('.pill-filter[data-filter-type="responsible"]').forEach(p => p.classList.remove("active"));
+        allPill.classList.add("active");
+      } else {
+        if (filters.responsible.has(value)) {
+          filters.responsible.delete(value);
+          pill.classList.remove("active");
+        } else {
+          filters.responsible.add(value);
+          pill.classList.add("active");
+        }
+        allPill.classList.toggle("active", filters.responsible.size === 0);
+      }
       render();
     });
   });

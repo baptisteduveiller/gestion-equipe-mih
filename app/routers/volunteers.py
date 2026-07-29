@@ -12,6 +12,7 @@ from app.models.task import Task
 from app.models.user import User
 from app.models.volunteer import Volunteer, VolunteerUnavailability
 from app.schemas import UnavailabilityCreate, VolunteerCreate, VolunteerUpdate
+from app.services.activity_log import log_activity
 from app.services.auth import require_user
 from app.services.current_project import get_current_project
 
@@ -105,9 +106,11 @@ def volunteer_tasks(volunteer_id: int, db: Session = Depends(get_db), user: User
 
 
 @router.post("/api/volunteers")
-def create_volunteer(payload: VolunteerCreate, db: Session = Depends(get_db), user: User = Depends(require_user)):
+def create_volunteer(payload: VolunteerCreate, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
     v = Volunteer(**payload.model_dump())
     db.add(v)
+    db.flush()
+    log_activity(db, project.id, user.id, "volunteer_created", f"{user.name} a créé la fiche bénévole « {v.name} »", link_type="volunteer", link_id=v.id)
     db.commit()
     db.refresh(v)
     return serialize_volunteer(v)
@@ -120,14 +123,17 @@ def update_volunteer(volunteer_id: int, payload: VolunteerUpdate, db: Session = 
         raise HTTPException(404)
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(v, field, value)
+    db.flush()
+    log_activity(db, project.id, user.id, "volunteer_updated", f"{user.name} a modifié la fiche bénévole « {v.name} »", link_type="volunteer", link_id=v.id)
     db.commit()
     return serialize_volunteer(v, project)
 
 
 @router.delete("/api/volunteers/{volunteer_id}")
-def delete_volunteer(volunteer_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
+def delete_volunteer(volunteer_id: int, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
     v = db.get(Volunteer, volunteer_id)
     if v:
+        log_activity(db, project.id, user.id, "volunteer_deleted", f"{user.name} a supprimé la fiche bénévole « {v.name} »")
         db.delete(v)
         db.commit()
     return {"ok": True}
@@ -188,6 +194,55 @@ def email_draft(volunteer_id: int, task_id: int, db: Session = Depends(get_db), 
     return {
         "to": volunteer.email,
         "subject": f"Disponibilité - {task.name}",
+        "body": "\n".join(body_lines),
+    }
+
+
+@router.get("/api/volunteers/{volunteer_id}/email-draft-multi")
+def email_draft_multi(volunteer_id: int, task_ids: str, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """Mail groupé récapitulant plusieurs tâches en une seule fois."""
+    volunteer = db.get(Volunteer, volunteer_id)
+    if not volunteer:
+        raise HTTPException(404)
+    ids = [int(x) for x in task_ids.split(",") if x.strip()]
+    tasks = [db.get(Task, tid) for tid in ids]
+    tasks = [t for t in tasks if t]
+    if not tasks:
+        raise HTTPException(400, "Aucune tâche valide sélectionnée.")
+
+    first_name = volunteer.name.split(" ")[0]
+    body_lines = [
+        f"Bonjour {first_name},",
+        "",
+        "Peux-tu confirmer ta disponibilité pour les tâches suivantes ?",
+        "",
+    ]
+    for task in tasks:
+        assignment = next((a for a in task.assignments if a.volunteer_id == volunteer_id), None)
+        start_t = (assignment.custom_start_time if assignment else None) or task.start_time
+        end_t = (assignment.custom_end_time if assignment else None) or task.end_time
+        horaire = f"{start_t.strftime('%Hh%M')} - {end_t.strftime('%Hh%M')}" if start_t and end_t else "toute la journée"
+        responsible = task.responsibles[0].user if task.responsibles else None
+        date_str = task.start_date.strftime("%d/%m/%Y") if task.start_date else "date à confirmer"
+        body_lines.append(f"- {task.name} — {date_str}, {horaire}"
+                           + (f" (responsable : {responsible.name}, {responsible.phone})" if responsible and responsible.phone
+                              else f" (responsable : {responsible.name})" if responsible else ""))
+    body_lines += [
+        "",
+        "Merci de me répondre pour confirmer ou signaler une indisponibilité pour chacune.",
+        "",
+        "Cordialement,",
+    ]
+    main_responsible = next((t.responsibles[0].user for t in tasks if t.responsibles), None)
+    if main_responsible:
+        body_lines.append(main_responsible.name)
+        if main_responsible.phone:
+            body_lines.append(main_responsible.phone)
+        body_lines.append(main_responsible.email)
+
+    return {
+        "to": volunteer.email,
+        "subject": f"Disponibilité - {len(tasks)} tâches",
         "body": "\n".join(body_lines),
     }
 

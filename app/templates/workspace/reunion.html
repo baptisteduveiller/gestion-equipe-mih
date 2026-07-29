@@ -1,24 +1,41 @@
 {% extends "base.html" %}
 {% block title %}Réunion{% endblock %}
 {% block content %}
-<div class="flex between mb">
+<div class="flex between wrap mb">
   <h2 style="margin:0">Réunion</h2>
-  <button onclick="closeMeeting()">✅ Réunion terminée</button>
+  <div class="flex">
+    <a href="/reunion/export.pdf" class="btn secondary">📄 Export PDF</a>
+    <button onclick="closeMeeting()">✅ Réunion terminée</button>
+  </div>
 </div>
 
 <div class="two-col">
   <div class="card">
     <h3>📋 Ordre du jour</h3>
     <div id="agenda-content"></div>
-    <label class="mt">Notes personnelles</label>
-    <textarea id="agenda-notes" rows="4" onblur="saveNotes()"></textarea>
+    <div class="section-title">Notes personnelles</div>
+    <div id="agenda-notes-list"></div>
+    <div class="flex mt">
+      <input type="text" id="agenda-note-input" placeholder="Ajouter une note...">
+      <button type="button" class="secondary" onclick="addNote('agenda')">Ajouter</button>
+    </div>
   </div>
 
   <div class="card">
-    <h3>📝 Compte-rendu (depuis la dernière réunion)</h3>
-    <div id="report-content"></div>
-    <label class="mt">Notes personnelles</label>
-    <textarea id="report-notes" rows="4" onblur="saveNotes()"></textarea>
+    <div class="flex between">
+      <h3 style="margin:0">📝 Compte-rendu (depuis la dernière réunion)</h3>
+      <div class="segmented-control" style="font-size:12px">
+        <button type="button" class="report-view-btn active" data-view="chrono">Chronologique</button>
+        <button type="button" class="report-view-btn" data-view="grouped">Regroupée</button>
+      </div>
+    </div>
+    <div id="report-content" class="mt"></div>
+    <div class="section-title">Notes personnelles</div>
+    <div id="report-notes-list"></div>
+    <div class="flex mt">
+      <input type="text" id="report-note-input" placeholder="Ajouter une note...">
+      <button type="button" class="secondary" onclick="addNote('report')">Ajouter</button>
+    </div>
   </div>
 </div>
 {% endblock %}

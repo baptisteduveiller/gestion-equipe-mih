@@ -58,62 +58,106 @@ def compute_schedule(tasks: list[Task], dependencies: list[TaskDependency], jour
     resolved: dict[int, tuple[date, date]] = {}
     unresolved_ids = set(tasks_by_id.keys())
 
-    # Racines : tâches indépendantes (dates manuelles) et tâches ancrées au jour J
-    for t in tasks:
-        if t.anchor is None and not preds[t.id]:
+    def seed_anchors() -> bool:
+        """Un ancrage est un point FIXE : il s'applique même si la tâche a
+        par ailleurs des dépendances (ex: "Y finit 2 jours avant X, X finit
+        1 jour avant le jour J" — X est ancré ET dépend de Y ; ses
+        prédécesseurs seront résolus ensuite par la passe arrière à partir
+        de cette date fixe)."""
+        progressed = False
+        for t in tasks:
+            if t.id in resolved:
+                continue
+            if t.anchor == AnchorType.before_j:
+                end = jour_j - timedelta(days=t.anchor_offset_days)
+                start = end - _duration_delta(t.duration_days)
+                resolved[t.id] = (start, end)
+                unresolved_ids.discard(t.id)
+                progressed = True
+            elif t.anchor == AnchorType.after_j:
+                start = jour_j + timedelta(days=t.anchor_offset_days)
+                end = start + _duration_delta(t.duration_days)
+                resolved[t.id] = (start, end)
+                unresolved_ids.discard(t.id)
+                progressed = True
+        return progressed
+
+    def propagate_dependencies() -> bool:
+        changed_any = False
+        changed = True
+        max_iterations = len(tasks) + 5
+        iteration = 0
+        while changed and unresolved_ids and iteration < max_iterations:
+            changed = False
+            iteration += 1
+            for tid in list(unresolved_ids):
+                t = tasks_by_id[tid]
+
+                # Passe avant : toutes les dépendances de t sont résolues
+                my_preds = preds[tid]
+                if my_preds and all(d.depends_on_task_id in resolved for d in my_preds):
+                    start = max(
+                        resolved[d.depends_on_task_id][1] + timedelta(days=d.lag_days)
+                        for d in my_preds
+                    )
+                    end = start + _duration_delta(t.duration_days)
+                    resolved[tid] = (start, end)
+                    unresolved_ids.discard(tid)
+                    changed = True
+                    changed_any = True
+                    continue
+
+                # Passe arrière : t est la dépendance d'une tâche déjà résolue
+                my_succs = succs[tid]
+                resolved_succs = [d for d in my_succs if d.task_id in resolved]
+                if resolved_succs:
+                    end = min(
+                        resolved[d.task_id][0] - timedelta(days=d.lag_days)
+                        for d in resolved_succs
+                    )
+                    start = end - _duration_delta(t.duration_days)
+                    resolved[tid] = (start, end)
+                    unresolved_ids.discard(tid)
+                    changed = True
+                    changed_any = True
+                    continue
+        return changed_any
+
+    def seed_manual_dates() -> bool:
+        """Dates manuelles : utilisées uniquement en dernier recours, pour
+        une tâche qui ne peut être positionnée ni par un ancrage, ni par
+        propagation depuis une dépendance (avant ou arrière) — conformément
+        au cahier des charges, une tâche liée par dépendance n'a pas besoin
+        de date saisie manuellement, même si cette date est déjà en base
+        (valeur par défaut laissée lors de sa création)."""
+        progressed = False
+        for t in tasks:
+            if t.id in resolved or t.anchor is not None:
+                continue
             if t.start_date and t.end_date:
                 resolved[t.id] = (t.start_date, t.end_date)
                 unresolved_ids.discard(t.id)
+                progressed = True
             elif t.start_date:
                 end = t.start_date + _duration_delta(t.duration_days)
                 resolved[t.id] = (t.start_date, end)
                 unresolved_ids.discard(t.id)
-        elif t.anchor == AnchorType.before_j and not preds[t.id]:
-            end = jour_j - timedelta(days=t.anchor_offset_days)
-            start = end - _duration_delta(t.duration_days)
-            resolved[t.id] = (start, end)
-            unresolved_ids.discard(t.id)
-        elif t.anchor == AnchorType.after_j and not preds[t.id]:
-            start = jour_j + timedelta(days=t.anchor_offset_days)
-            end = start + _duration_delta(t.duration_days)
-            resolved[t.id] = (start, end)
-            unresolved_ids.discard(t.id)
+                progressed = True
+        return progressed
 
-    changed = True
-    max_iterations = len(tasks) + 5
-    iteration = 0
-    while changed and unresolved_ids and iteration < max_iterations:
-        changed = False
-        iteration += 1
-        for tid in list(unresolved_ids):
-            t = tasks_by_id[tid]
-
-            # Passe avant : toutes les dépendances de t sont résolues
-            my_preds = preds[tid]
-            if my_preds and all(d.depends_on_task_id in resolved for d in my_preds):
-                start = max(
-                    resolved[d.depends_on_task_id][1] + timedelta(days=d.lag_days)
-                    for d in my_preds
-                )
-                end = start + _duration_delta(t.duration_days)
-                resolved[tid] = (start, end)
-                unresolved_ids.discard(tid)
-                changed = True
-                continue
-
-            # Passe arrière : t est la dépendance d'une tâche déjà résolue
-            my_succs = succs[tid]
-            resolved_succs = [d for d in my_succs if d.task_id in resolved]
-            if resolved_succs:
-                end = min(
-                    resolved[d.task_id][0] - timedelta(days=d.lag_days)
-                    for d in resolved_succs
-                )
-                start = end - _duration_delta(t.duration_days)
-                resolved[tid] = (start, end)
-                unresolved_ids.discard(tid)
-                changed = True
-                continue
+    # Priorité : ancrages (fixes) > dépendances (propagation) > dates
+    # manuelles (dernier recours). On alterne jusqu'à stabilisation car
+    # résoudre une tâche par dépendance peut débloquer une autre passe.
+    # `resolved` ne fait que croître (borné par le nombre de tâches), donc
+    # la boucle termine nécessairement ; le garde-fou évite tout risque
+    # d'itération infinie en cas de bug futur.
+    progress = True
+    guard = 0
+    while progress and guard < len(tasks) + 5:
+        guard += 1
+        progress = seed_anchors()
+        progress = propagate_dependencies() or progress
+        progress = seed_manual_dates() or progress
 
     result = ScheduleResult(dates=resolved, unresolved=list(unresolved_ids))
 

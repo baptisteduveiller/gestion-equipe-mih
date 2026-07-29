@@ -17,6 +17,17 @@ function initTaskModal(tasks, categories, reloadFn) {
 
 function tmTaskById(id) { return _tmTasks.find(t => t.id === id); }
 
+const DURATION_UNIT_TO_DAYS = { hour: 1 / 24, day: 1, week: 7, month: 30 };
+
+function daysToUnitValue(days, unit) {
+  const factor = DURATION_UNIT_TO_DAYS[unit] || 1;
+  return Math.round((days / factor) * 100) / 100;
+}
+function unitValueToDays(value, unit) {
+  const factor = DURATION_UNIT_TO_DAYS[unit] || 1;
+  return value * factor;
+}
+
 function populateSelects() {
   const catSelect = document.getElementById("tf-category");
   catSelect.innerHTML = _tmCategories.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
@@ -44,6 +55,8 @@ function openNewTaskModal(context) {
   document.getElementById("tf-name").value = "";
   document.getElementById("tf-category").value = context.category_id || "";
   document.getElementById("tf-duration").value = 1;
+  document.getElementById("tf-duration-unit").value = "day";
+  _lastDurationUnit = "day";
   document.getElementById("tf-milestone").checked = false;
   document.getElementById("tf-mode-independent").checked = true;
   document.getElementById("tf-start-date").value = window.TODAY_ISO || "";
@@ -72,7 +85,9 @@ function openTaskModal(taskId) {
   document.getElementById("task-modal-title").textContent = t.name;
   document.getElementById("tf-name").value = t.name;
   document.getElementById("tf-category").value = t.category_id || "";
-  document.getElementById("tf-duration").value = t.duration_days;
+  document.getElementById("tf-duration-unit").value = t.duration_unit || "day";
+  document.getElementById("tf-duration").value = daysToUnitValue(t.duration_days, t.duration_unit || "day");
+  _lastDurationUnit = t.duration_unit || "day";
   document.getElementById("tf-milestone").checked = t.is_milestone;
 
   if (t.anchor === "before_j") { document.getElementById("tf-mode-before").checked = true; }
@@ -97,8 +112,12 @@ function openTaskModal(taskId) {
 
   document.getElementById("tf-dependencies-list").innerHTML = t.dependencies.map(d => {
     const pred = tmTaskById(d.depends_on_task_id);
-    return `<div class="flex between"><span>${pred ? pred.name : "?"} (délai ${d.lag_days}j)</span>
-      <button type="button" class="secondary" onclick="removeDependency(${taskId}, ${d.id})">✕</button></div>`;
+    return `<div class="flex between mt">
+      <span style="flex:2">${pred ? pred.name : "?"}</span>
+      <input type="number" value="${d.lag_days}" style="flex:1" id="dep-lag-${d.id}" title="délai en jours (- possible)">
+      <button type="button" class="secondary" onclick="saveDependencyLag(${taskId}, ${d.id})">✓</button>
+      <button type="button" class="secondary" onclick="removeDependency(${taskId}, ${d.id})">✕</button>
+    </div>`;
   }).join("") || '<p class="muted">Aucune</p>';
 
   document.getElementById("tf-assignments-list").innerHTML = t.assignments.map(a => `
@@ -128,9 +147,16 @@ function updateTimingFieldsVisibility() {
   document.getElementById("tf-anchor-label").textContent = mode === "before"
     ? "Doit finir X jours avant le jour J" : "Démarre X jours après le jour J";
 }
+let _lastDurationUnit = "day";
 document.addEventListener("change", (e) => {
   if (e.target.name === "tf-timing-mode") updateTimingFieldsVisibility();
   if (e.target.id === "tf-progress") document.getElementById("tf-progress-val").textContent = e.target.value + "%";
+  if (e.target.id === "tf-duration-unit") {
+    const durInput = document.getElementById("tf-duration");
+    const currentDays = unitValueToDays(parseFloat(durInput.value) || 0, _lastDurationUnit);
+    durInput.value = daysToUnitValue(currentDays, e.target.value);
+    _lastDurationUnit = e.target.value;
+  }
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "tf-progress") document.getElementById("tf-progress-val").textContent = e.target.value + "%";
@@ -147,10 +173,14 @@ async function saveTask() {
 
   const responsibleIds = Array.from(document.querySelectorAll(".tf-resp-checkbox:checked")).map(cb => parseInt(cb.value));
 
+  const durationUnit = document.getElementById("tf-duration-unit").value;
+  const durationValue = parseFloat(document.getElementById("tf-duration").value) || 1;
+
   const payload = {
     name: document.getElementById("tf-name").value,
     category_id: document.getElementById("tf-category").value ? parseInt(document.getElementById("tf-category").value) : null,
-    duration_days: parseFloat(document.getElementById("tf-duration").value) || 1,
+    duration_days: unitValueToDays(durationValue, durationUnit),
+    duration_unit: durationUnit,
     is_milestone: document.getElementById("tf-milestone").checked,
     anchor: mode,
     anchor_offset_days: parseInt(document.getElementById("tf-anchor-offset").value) || 0,
@@ -213,6 +243,23 @@ async function addDependency() {
   }
   await _tmReload();
   openTaskModal(currentTaskId);
+}
+
+async function saveDependencyLag(taskId, dependencyId) {
+  const lag = parseInt(document.getElementById(`dep-lag-${dependencyId}`).value) || 0;
+  const dep = tmTaskById(taskId).dependencies.find(d => d.id === dependencyId);
+  const body = JSON.stringify({ depends_on_task_id: dep.depends_on_task_id, lag_days: lag });
+  const res = await apiFetch(`/api/tasks/${taskId}/dependencies/${dependencyId}`, { method: "PATCH", body });
+  if (res.requires_confirmation) {
+    closeTaskModal();
+    showDominoModal(res.diff, async () => {
+      await apiFetch(`/api/tasks/${taskId}/dependencies/${dependencyId}?confirm=true`, { method: "PATCH", body });
+      await _tmReload();
+    });
+    return;
+  }
+  await _tmReload();
+  openTaskModal(taskId);
 }
 
 async function removeDependency(taskId, dependencyId) {

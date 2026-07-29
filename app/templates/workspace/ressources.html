@@ -15,6 +15,11 @@
   <div id="conflicts-list"></div>
 </div>
 
+<div class="flex wrap mb" style="align-items:center">
+  <input type="text" id="volunteer-search" placeholder="🔍 Rechercher un bénévole..." style="max-width:280px">
+  <button type="button" class="secondary" id="volunteer-sort-btn" data-sort="asc">Trier A→Z</button>
+</div>
+
 <div id="volunteers-list" class="grid" style="grid-template-columns: repeat(auto-fill, minmax(280px, 1fr))"></div>
 
 <div class="modal-overlay hidden" id="volunteer-modal-overlay">
@@ -43,12 +48,35 @@
       <button type="button" class="secondary" onclick="addUnavailability()">Ajouter</button>
     </div>
 
-    <div class="section-title">Tâches assignées (ce projet)</div>
+    <div class="section-title flex between">
+      <span>Tâches assignées (ce projet)</span>
+      <button type="button" class="secondary" onclick="emailDraftMulti()">✉️ Email groupé (sélection)</button>
+    </div>
     <div id="vf-tasks"></div>
 
     <div class="flex between mt" style="margin-top:20px">
       <button type="button" class="danger" onclick="deleteCurrentVolunteer()">Supprimer</button>
       <button type="button" onclick="saveVolunteer()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="email-preview-overlay">
+  <div class="modal">
+    <div class="flex between">
+      <h3>Aperçu de l'email</h3>
+      <button class="secondary" onclick="closeEmailPreview()">✕</button>
+    </div>
+    <label>À</label>
+    <input type="text" id="ep-to">
+    <label>Sujet</label>
+    <input type="text" id="ep-subject">
+    <label>Message</label>
+    <textarea id="ep-body" rows="12"></textarea>
+    <p class="muted" style="font-size:12px">Vous pouvez modifier ce texte avant de l'envoyer. Rien n'est envoyé automatiquement.</p>
+    <div class="flex between mt" style="margin-top:16px">
+      <button type="button" class="secondary" onclick="copyEmailPreview()">📋 Copier le texte</button>
+      <button type="button" onclick="openMailClient()">📧 Ouvrir dans mon client mail</button>
     </div>
   </div>
 </div>

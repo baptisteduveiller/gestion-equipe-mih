@@ -2,6 +2,7 @@
 {% block title %}Membres de l'équipe{% endblock %}
 {% block content %}
 <h2>Membres de l'équipe</h2>
+{% if error %}<p style="color:var(--danger)">{{ error }}</p>{% endif %}
 <table class="card">
   <thead><tr><th>Nom</th><th>Email</th><th>Admin</th><th></th></tr></thead>
   <tbody>

@@ -6,8 +6,9 @@ from app.models.task import Category, Task, TaskDependency, TaskResponsible, Tas
 from app.models.volunteer import Volunteer, VolunteerUnavailability
 from app.models.chat import ChatMessage, Mention
 from app.models.finance import RevenueForecast
-from app.models.meeting import MeetingPeriod
+from app.models.meeting import MeetingPeriod, MeetingNote
 from app.models.push import PushSubscription
+from app.models.activity_log import ActivityLogEntry
 
 __all__ = [
     "Base",
@@ -24,5 +25,7 @@ __all__ = [
     "Mention",
     "RevenueForecast",
     "MeetingPeriod",
+    "MeetingNote",
     "PushSubscription",
+    "ActivityLogEntry",
 ]

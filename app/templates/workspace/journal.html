@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Journal d'activité{% endblock %}
+{% block content %}
+<h2>Journal d'activité</h2>
+<p class="muted">Historique complet de toutes les modifications faites sur ce projet. Contrairement au compte-rendu de réunion, ce journal ne se réinitialise jamais.</p>
+<div class="card" id="journal-list"></div>
+<div class="flex" style="justify-content:center;margin-top:12px">
+  <button type="button" class="secondary" id="load-more-btn">Charger plus</button>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/journal.js"></script>
+{% endblock %}

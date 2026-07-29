@@ -8,6 +8,7 @@ from app.models.project import Project
 from app.models.task import AnchorType, AvailabilityStatus, Category, Task, TaskAssignment, TaskDependency, TaskResponsible, TaskStatus
 from app.models.user import User
 from app.schemas import AssignmentCreate, AssignmentUpdate, CategoryCreate, CategoryUpdate, DependencyCreate, TaskCreate, TaskUpdate
+from app.services.activity_log import log_activity
 from app.services.auth import require_user
 from app.services.current_project import get_current_project
 from app.services.scheduler import compute_schedule
@@ -62,10 +63,55 @@ def _apply_dates(tasks: list[Task], dates: dict):
         by_id[tid].end_date = end
 
 
+_STATUS_LABELS_FR = {"todo": "à faire", "in_progress": "en cours", "done": "terminé"}
+
+
+def _describe_task_update(data: dict, old_status: TaskStatus, old_progress: int) -> list[str]:
+    """Construit une ou plusieurs phrases décrivant les changements notables
+    d'une mise à jour de tâche, pour le journal d'activité."""
+    messages = []
+    if "status" in data and data["status"] != old_status:
+        messages.append(
+            f"a changé le statut ({_STATUS_LABELS_FR.get(old_status.value, old_status.value)} "
+            f"→ {_STATUS_LABELS_FR.get(data['status'].value, data['status'].value)})"
+        )
+    if "progress_percent" in data and data["progress_percent"] != old_progress:
+        messages.append(f"a mis à jour l'avancement ({old_progress}% → {data['progress_percent']}%)")
+    if "cost_estimated" in data or "cost_actual" in data or "revenue_estimated" in data or "revenue_actual" in data:
+        messages.append("a modifié un champ financier")
+    if "duration_days" in data:
+        messages.append(f"a changé la durée ({data['duration_days']} j)")
+    if "name" in data:
+        messages.append("a renommé la tâche")
+    if not messages and data:
+        messages.append("a modifié des informations")
+    return messages
+
+
+def _log_domino_cascade(db: Session, project: Project, user: User, diff: dict) -> None:
+    for entry in diff.values():
+        delta = entry.get("delta_days")
+        delta_txt = f" ({'+' if delta and delta > 0 else ''}{delta} j)" if delta else ""
+        log_activity(
+            db, project.id, user.id, "task_shifted_domino",
+            f"{user.name} : la tâche « {entry['name']} » a été décalée automatiquement "
+            f"(effet domino) au {entry['new_start']} → {entry['new_end']}{delta_txt}",
+            link_type="task", link_id=entry["task_id"],
+        )
+
+
 @router.get("/gantt-data")
 def gantt_data(db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
     categories = [serialize_category(c) for c in project.categories]
     tasks = [serialize_task(t) for t in project.tasks]
+
+    from app.services.critical_path import compute_critical_path
+    all_tasks, all_deps = _project_tasks_and_deps(project)
+    cp_result = compute_critical_path(all_tasks, all_deps)
+    for t in tasks:
+        t["is_critical"] = t["id"] in cp_result.critical_task_ids
+        t["slack_days"] = cp_result.slack_days.get(t["id"])
+
     return {
         "project": {"id": project.id, "name": project.name, "jour_j_date": project.jour_j_date.isoformat()},
         "categories": categories,
@@ -121,6 +167,7 @@ def create_task(payload: TaskCreate, db: Session = Depends(get_db), user: User =
         parent_task_id=payload.parent_task_id,
         name=payload.name,
         duration_days=payload.duration_days,
+        duration_unit=payload.duration_unit,
         is_milestone=payload.is_milestone,
         anchor=anchor,
         anchor_offset_days=payload.anchor_offset_days,
@@ -131,6 +178,12 @@ def create_task(payload: TaskCreate, db: Session = Depends(get_db), user: User =
         order_index=max_order + 1,
     )
     db.add(task)
+    db.flush()
+    log_activity(
+        db, project.id, user.id, "task_created",
+        f"{user.name} a créé la tâche « {task.name} »",
+        link_type="task", link_id=task.id,
+    )
     db.commit()
     db.refresh(task)
 
@@ -161,6 +214,9 @@ def update_task(
     if not task or task.project_id != project.id:
         raise HTTPException(404)
 
+    old_status = task.status
+    old_progress = task.progress_percent
+
     data = payload.model_dump(exclude_unset=True)
     responsible_ids = data.pop("responsible_user_ids", None)
     clear_dates = data.pop("clear_dates", False)
@@ -188,6 +244,10 @@ def update_task(
 
     db.flush()
 
+    log_messages = _describe_task_update(data, old_status, old_progress)
+    for msg in log_messages:
+        log_activity(db, project.id, user.id, "task_updated", f"{user.name} {msg} sur la tâche « {task.name} »", link_type="task", link_id=task.id)
+
     if touches_schedule:
         outcome = _recompute_and_diff(db, project, primary_task_id=task.id)
         if outcome["diff"] and not confirm:
@@ -195,6 +255,8 @@ def update_task(
             return {"requires_confirmation": True, "diff": list(outcome["diff"].values())}
         tasks, _ = _project_tasks_and_deps(project)
         _apply_dates(tasks, outcome["dates"])
+        if outcome["diff"]:
+            _log_domino_cascade(db, project, user, outcome["diff"])
         db.commit()
     else:
         db.commit()
@@ -208,6 +270,8 @@ def delete_task(task_id: int, db: Session = Depends(get_db), user: User = Depend
     task = db.get(Task, task_id)
     if not task or task.project_id != project.id:
         raise HTTPException(404)
+    task_name = task.name
+    log_activity(db, project.id, user.id, "task_deleted", f"{user.name} a supprimé la tâche « {task_name} »")
     db.delete(task)
     db.commit()
     from app.services.scheduler import apply_schedule
@@ -234,6 +298,11 @@ def add_dependency(
     dep = TaskDependency(task_id=task.id, depends_on_task_id=predecessor.id, lag_days=payload.lag_days)
     db.add(dep)
     db.flush()
+    log_activity(
+        db, project.id, user.id, "dependency_added",
+        f"{user.name} a ajouté une dépendance : « {task.name} » démarre après « {predecessor.name} » (délai {payload.lag_days} j)",
+        link_type="task", link_id=task.id,
+    )
 
     outcome = _recompute_and_diff(db, project, primary_task_id=task.id)
     if outcome["diff"] and not confirm:
@@ -241,6 +310,44 @@ def add_dependency(
         return {"requires_confirmation": True, "diff": list(outcome["diff"].values())}
     tasks, _ = _project_tasks_and_deps(project)
     _apply_dates(tasks, outcome["dates"])
+    if outcome["diff"]:
+        _log_domino_cascade(db, project, user, outcome["diff"])
+    db.commit()
+    return {"requires_confirmation": False, "task": serialize_task(task)}
+
+
+@router.patch("/tasks/{task_id}/dependencies/{dep_id}")
+def update_dependency(
+    task_id: int,
+    dep_id: int,
+    payload: DependencyCreate,
+    confirm: bool = Query(False),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+    project: Project = Depends(get_current_project),
+):
+    """Modifie le délai (lag positif / lead négatif) d'une dépendance existante."""
+    task = db.get(Task, task_id)
+    dep = db.get(TaskDependency, dep_id)
+    if not task or not dep or dep.task_id != task_id or task.project_id != project.id:
+        raise HTTPException(404)
+
+    dep.lag_days = payload.lag_days
+    db.flush()
+    log_activity(
+        db, project.id, user.id, "dependency_updated",
+        f"{user.name} a modifié le délai de dépendance sur « {task.name} » ({payload.lag_days} j)",
+        link_type="task", link_id=task.id,
+    )
+
+    outcome = _recompute_and_diff(db, project, primary_task_id=task.id)
+    if outcome["diff"] and not confirm:
+        db.rollback()
+        return {"requires_confirmation": True, "diff": list(outcome["diff"].values())}
+    tasks, _ = _project_tasks_and_deps(project)
+    _apply_dates(tasks, outcome["dates"])
+    if outcome["diff"]:
+        _log_domino_cascade(db, project, user, outcome["diff"])
     db.commit()
     return {"requires_confirmation": False, "task": serialize_task(task)}
 
@@ -250,6 +357,8 @@ def remove_dependency(task_id: int, dep_id: int, db: Session = Depends(get_db), 
     dep = db.get(TaskDependency, dep_id)
     if not dep or dep.task_id != task_id:
         raise HTTPException(404)
+    task = db.get(Task, task_id)
+    log_activity(db, project.id, user.id, "dependency_removed", f"{user.name} a retiré une dépendance sur « {task.name} »", link_type="task", link_id=task_id)
     db.delete(dep)
     db.commit()
     from app.services.scheduler import apply_schedule
@@ -292,12 +401,15 @@ def move_task(
         raise HTTPException(400, "Cette tâche a plusieurs dépendances : modifiez-les individuellement.")
 
     db.flush()
+    log_activity(db, project.id, user.id, "task_moved", f"{user.name} a déplacé la tâche « {task.name} » (glisser-déposer)", link_type="task", link_id=task.id)
     outcome = _recompute_and_diff(db, project, primary_task_id=task.id)
     if outcome["diff"] and not confirm:
         db.rollback()
         return {"requires_confirmation": True, "diff": list(outcome["diff"].values())}
     tasks, _ = _project_tasks_and_deps(project)
     _apply_dates(tasks, outcome["dates"])
+    if outcome["diff"]:
+        _log_domino_cascade(db, project, user, outcome["diff"])
     db.commit()
     return {"requires_confirmation": False, "task": serialize_task(task)}
 
@@ -315,12 +427,15 @@ def add_assignment(task_id: int, payload: AssignmentCreate, db: Session = Depend
         custom_end_time=payload.custom_end_time,
     )
     db.add(assignment)
+    db.flush()
+    person_name = assignment.user.name if assignment.user else assignment.volunteer.name
+    log_activity(db, project.id, user.id, "assignment_added", f"{user.name} a assigné {person_name} sur la tâche « {task.name} »", link_type="task", link_id=task.id)
     db.commit()
     return serialize_task(task)
 
 
 @router.patch("/assignments/{assignment_id}")
-def update_assignment(assignment_id: int, payload: AssignmentUpdate, db: Session = Depends(get_db), user: User = Depends(require_user)):
+def update_assignment(assignment_id: int, payload: AssignmentUpdate, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
     assignment = db.get(TaskAssignment, assignment_id)
     if not assignment:
         raise HTTPException(404)
@@ -329,16 +444,27 @@ def update_assignment(assignment_id: int, payload: AssignmentUpdate, db: Session
         data["availability_status"] = AvailabilityStatus(data["availability_status"])
     for field, value in data.items():
         setattr(assignment, field, value)
+    db.flush()
+    if "availability_status" in data:
+        person_name = assignment.user.name if assignment.user else assignment.volunteer.name
+        status_label = {"to_confirm": "à confirmer", "confirmed": "confirmé", "unavailable": "indisponible"}.get(data["availability_status"].value, data["availability_status"].value)
+        log_activity(
+            db, project.id, user.id, "assignment_status_updated",
+            f"{user.name} a mis à jour la disponibilité de {person_name} ({status_label}) sur « {assignment.task.name} »",
+            link_type="task", link_id=assignment.task_id,
+        )
     db.commit()
     return serialize_task(assignment.task)
 
 
 @router.delete("/assignments/{assignment_id}")
-def delete_assignment(assignment_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
+def delete_assignment(assignment_id: int, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
     assignment = db.get(TaskAssignment, assignment_id)
     if not assignment:
         raise HTTPException(404)
     task = assignment.task
+    person_name = assignment.user.name if assignment.user else assignment.volunteer.name
+    log_activity(db, project.id, user.id, "assignment_removed", f"{user.name} a retiré {person_name} de la tâche « {task.name} »", link_type="task", link_id=task.id)
     db.delete(assignment)
     db.commit()
     return serialize_task(task)

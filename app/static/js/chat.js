@@ -16,6 +16,13 @@ function connectChat() {
       if (msg.mentions && msg.mentions.includes(window.CURRENT_USER_ID)) {
         loadUnreadMentions();
       }
+      if (msg.user_id === window.CURRENT_USER_ID && msg.mentions && msg.mentions.length > 0) {
+        const names = msg.mentions
+          .map(uid => (window.CURRENT_USERS || []).find(u => u.id === uid))
+          .filter(Boolean)
+          .map(u => u.name);
+        if (names.length) showToast(`🔔 ${names.join(", ")} ${names.length > 1 ? "ont été notifié(e)s" : "a été notifié(e)"} de votre mention.`);
+      }
     }
   };
   chatSocket.onclose = () => setTimeout(connectChat, 2000);
@@ -132,5 +139,73 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!content) return;
     chatSocket.send(JSON.stringify({ content, task_id: currentChannelTaskId }));
     input.value = "";
+    hideMentionSuggestions();
   });
+
+  setupMentionAutocomplete();
 });
+
+// ---- Autocomplétion des mentions (@nom) ----
+function setupMentionAutocomplete() {
+  const input = document.getElementById("chat-input");
+  input.addEventListener("input", () => {
+    const match = currentMentionQuery(input);
+    if (match === null) { hideMentionSuggestions(); return; }
+    showMentionSuggestions(match, input);
+  });
+  input.addEventListener("keydown", (e) => {
+    const box = document.getElementById("mention-suggestions");
+    if (box.classList.contains("hidden")) return;
+    const items = [...box.querySelectorAll(".mention-suggestion-item")];
+    if (!items.length) return;
+    let idx = items.findIndex(it => it.classList.contains("active"));
+    if (e.key === "ArrowDown") { e.preventDefault(); idx = (idx + 1) % items.length; }
+    else if (e.key === "ArrowUp") { e.preventDefault(); idx = (idx - 1 + items.length) % items.length; }
+    else if (e.key === "Enter" || e.key === "Tab") {
+      if (idx >= 0) { e.preventDefault(); items[idx].click(); return; }
+      return;
+    } else if (e.key === "Escape") { hideMentionSuggestions(); return; }
+    else return;
+    items.forEach(it => it.classList.remove("active"));
+    items[idx].classList.add("active");
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target.id !== "chat-input") hideMentionSuggestions();
+  });
+}
+
+function currentMentionQuery(input) {
+  const pos = input.selectionStart;
+  const before = input.value.slice(0, pos);
+  const match = before.match(/@([A-Za-zÀ-ÿ]*)$/);
+  return match ? match[1] : null;
+}
+
+function showMentionSuggestions(query, input) {
+  const box = document.getElementById("mention-suggestions");
+  const matches = (window.CURRENT_USERS || []).filter(u =>
+    u.name.toLowerCase().startsWith(query.toLowerCase()) && u.id !== window.CURRENT_USER_ID
+  );
+  if (matches.length === 0) { hideMentionSuggestions(); return; }
+  box.innerHTML = matches.map((u, i) => `
+    <div class="mention-suggestion-item${i === 0 ? " active" : ""}" data-name="${u.name}"
+         style="padding:6px 10px;cursor:pointer;border-radius:4px" onclick="applyMentionSuggestion(this)">
+      ${u.name}
+    </div>
+  `).join("");
+  box.classList.remove("hidden");
+}
+
+function applyMentionSuggestion(el) {
+  const input = document.getElementById("chat-input");
+  const pos = input.selectionStart;
+  const before = input.value.slice(0, pos).replace(/@([A-Za-zÀ-ÿ]*)$/, "@" + el.dataset.name + " ");
+  const after = input.value.slice(pos);
+  input.value = before + after;
+  input.focus();
+  hideMentionSuggestions();
+}
+
+function hideMentionSuggestions() {
+  document.getElementById("mention-suggestions").classList.add("hidden");
+}

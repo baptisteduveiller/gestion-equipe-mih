@@ -31,3 +31,7 @@ class Project(Base):
         "MeetingPeriod", back_populates="project", cascade="all, delete-orphan",
         order_by="MeetingPeriod.started_at",
     )
+    activity_log_entries = relationship(
+        "ActivityLogEntry", back_populates="project", cascade="all, delete-orphan",
+        order_by="ActivityLogEntry.created_at.desc()",
+    )

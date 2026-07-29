@@ -66,6 +66,11 @@ class Task(Base):
 
     name: Mapped[str] = mapped_column(String(300), nullable=False)
     duration_days: Mapped[float] = mapped_column(Float, nullable=False, default=1)
+    # Unité d'affichage/saisie de la durée (heure/jour/semaine/mois) : la
+    # durée réelle utilisée pour tous les calculs reste toujours
+    # `duration_days`, cette unité ne sert qu'à faciliter la saisie et
+    # l'affichage (ex: "4 semaines" plutôt que "28 jours").
+    duration_unit: Mapped[str] = mapped_column(String(10), nullable=False, default="day")
 
     # Dates : renseignées manuellement seulement si la tâche est indépendante
     # (aucune dépendance ni ancrage jour J). Sinon calculées automatiquement.

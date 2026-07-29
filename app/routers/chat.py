@@ -50,6 +50,7 @@ def chat_page(
     project: Project = Depends(get_current_project),
 ):
     task = db.get(Task, task_id) if task_id else None
+    users = db.query(User).order_by(User.name).all()
     return templates.TemplateResponse(
         "workspace/chat.html",
         {
@@ -59,6 +60,7 @@ def chat_page(
             "active_tab": "chat",
             "initial_task_id": task.id if task and task.project_id == project.id else None,
             "initial_task_name": task.name if task and task.project_id == project.id else None,
+            "users": users,
         },
     )
 

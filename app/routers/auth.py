@@ -79,10 +79,10 @@ def logout(request: Request):
 
 
 @router.get("/members", response_class=HTMLResponse)
-def members_page(request: Request, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+def members_page(request: Request, db: Session = Depends(get_db), admin: User = Depends(require_admin), error: str | None = None):
     users = db.query(User).order_by(User.name).all()
     return templates.TemplateResponse(
-        "members.html", {"request": request, "users": users, "current_user": admin, "user": admin}
+        "members.html", {"request": request, "users": users, "current_user": admin, "user": admin, "error": error}
     )
 
 
@@ -117,9 +117,21 @@ def toggle_admin(
 ):
     user = db.get(User, user_id)
     if user:
+        if user.is_admin:
+            admin_count = db.query(User).filter(User.is_admin == True).count()  # noqa: E712
+            if admin_count <= 1:
+                return RedirectResponse(
+                    url="/members?error=" + _last_admin_error(),
+                    status_code=303,
+                )
         user.is_admin = not user.is_admin
         db.commit()
     return RedirectResponse(url="/members", status_code=303)
+
+
+def _last_admin_error() -> str:
+    from urllib.parse import quote
+    return quote("Impossible de retirer le rôle administrateur : il doit toujours rester au moins un administrateur. Désignez d'abord un autre administrateur.")
 
 
 @router.post("/members/{user_id}/delete")
@@ -130,6 +142,13 @@ def delete_member(
 ):
     user = db.get(User, user_id)
     if user and user.id != admin.id:
+        if user.is_admin:
+            admin_count = db.query(User).filter(User.is_admin == True).count()  # noqa: E712
+            if admin_count <= 1:
+                return RedirectResponse(
+                    url="/members?error=" + _last_admin_error(),
+                    status_code=303,
+                )
         db.delete(user)
         db.commit()
     return RedirectResponse(url="/members", status_code=303)

@@ -8,6 +8,7 @@ from app.database import Base, engine, SessionLocal
 from app.services.auth import NotAuthenticated
 from app.services.current_project import NoProjectSelected
 from app.services.bootstrap import run_bootstrap
+from app.services.migrations import run_lightweight_migrations
 
 import app.models  # noqa: F401  (enregistre tous les modèles sur Base)
 
@@ -20,6 +21,7 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "app" / "static")), na
 @app.on_event("startup")
 def on_startup():
     Base.metadata.create_all(bind=engine)
+    run_lightweight_migrations(engine)
     db = SessionLocal()
     try:
         run_bootstrap(db)
@@ -49,6 +51,7 @@ from app.routers import (  # noqa: E402
     meeting as meeting_router,
     backup as backup_router,
     pwa as pwa_router,
+    activity_log as activity_log_router,
 )
 
 app.include_router(auth_router.router)
@@ -62,6 +65,7 @@ app.include_router(finance_router.router)
 app.include_router(meeting_router.router)
 app.include_router(backup_router.router)
 app.include_router(pwa_router.router)
+app.include_router(activity_log_router.router)
 
 
 @app.get("/")

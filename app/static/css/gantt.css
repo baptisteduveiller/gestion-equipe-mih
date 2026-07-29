@@ -24,8 +24,8 @@
   left: 0;
   z-index: 3;
   background: var(--surface);
-  width: 220px;
-  min-width: 220px;
+  width: var(--sidebar-width, 220px);
+  min-width: var(--sidebar-width, 220px);
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   padding: 6px 8px;
@@ -37,7 +37,15 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.gantt-sidebar-cell.header { font-weight: 700; z-index: 7; height: 100%; }
+.gantt-sidebar-cell.header { font-weight: 700; z-index: 7; height: 100%; position: relative; }
+.gantt-sidebar-resize-handle {
+  position: absolute;
+  top: 0; right: -3px; bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 8;
+}
+.gantt-sidebar-resize-handle:hover { background: var(--primary); opacity: 0.4; }
 .gantt-header-timeline {
   position: relative;
   border-bottom: 1px solid var(--border);
@@ -89,6 +97,7 @@
 .gantt-bar.status-in_progress { background: var(--status-in_progress); }
 .gantt-bar.status-done { background: var(--status-done); }
 .gantt-bar.status-late { background: var(--status-late); }
+.gantt-bar.critical { outline: 2px solid #dc2626; outline-offset: 1px; }
 .gantt-bar .resize-handle { position: absolute; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
 .gantt-bar .resize-handle.left { left: 0; }
 .gantt-bar .resize-handle.right { right: 0; }
@@ -135,3 +144,14 @@
 }
 
 .zoom-btn.active { background: var(--primary); color: white; }
+
+.toolbar-group { display: flex; flex-direction: column; gap: 4px; }
+.toolbar-group-label {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em;
+  color: var(--text-muted); font-weight: 600;
+}
+.toolbar-groups > .flex > .toolbar-group + .toolbar-group {
+  border-left: 1px solid var(--border);
+  padding-left: 18px;
+}
+/* .segmented-control : styles génériques déplacés dans style.css */

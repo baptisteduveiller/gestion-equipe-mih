@@ -9,7 +9,7 @@ from app.config import BASE_DIR
 from app.database import get_db
 from app.models.project import Project
 from app.models.user import User
-from app.services.auth import require_user
+from app.services.auth import require_admin, require_user
 from app.services.duplication import duplicate_project
 from app.services.fixtures import load_festival_fixture
 
@@ -74,15 +74,28 @@ def duplicate_project_route(
 def delete_project(
     project_id: int,
     request: Request,
+    confirm_name: str = Form(...),
     db: Session = Depends(get_db),
-    user: User = Depends(require_user),
+    user: User = Depends(require_admin),
 ):
     project = db.get(Project, project_id)
-    if project:
-        if request.session.get("current_project_id") == project.id:
-            request.session.pop("current_project_id", None)
-        db.delete(project)
-        db.commit()
+    if not project:
+        return RedirectResponse(url="/projects", status_code=303)
+    if confirm_name.strip() != project.name:
+        projects = db.query(Project).order_by(Project.created_at).all()
+        current_id = request.session.get("current_project_id")
+        return templates.TemplateResponse(
+            "projects.html",
+            {
+                "request": request, "projects": projects, "current_id": current_id, "user": user,
+                "delete_error": "Le nom saisi ne correspond pas au nom du projet. Rien n'a été supprimé.",
+            },
+            status_code=400,
+        )
+    if request.session.get("current_project_id") == project.id:
+        request.session.pop("current_project_id", None)
+    db.delete(project)
+    db.commit()
     return RedirectResponse(url="/projects", status_code=303)
 
 

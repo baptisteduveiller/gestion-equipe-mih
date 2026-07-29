@@ -1,5 +1,5 @@
 let suivi_data = null;
-let suivi_filters = { responsible: "", horizon: "1" };
+let suivi_filters = { responsible: "", horizon: "1", horizonDate: null };
 
 const SUIVI_STATUS_LABELS = { todo: "À faire", in_progress: "En cours", done: "Terminé", late: "En retard" };
 
@@ -8,6 +8,15 @@ async function loadSuiviData() {
   window.TODAY_ISO = suivi_data.today;
   initTaskModal(suivi_data.tasks, suivi_data.categories, loadSuiviData);
   renderSuivi();
+  openTaskFromHash();
+}
+
+function openTaskFromHash() {
+  const match = window.location.hash.match(/^#task-(\d+)$/);
+  if (match) {
+    const taskId = parseInt(match[1]);
+    if (suivi_data.tasks.some(t => t.id === taskId)) openTaskModal(taskId);
+  }
 }
 
 function suiviTaskMatchesResponsible(t) {
@@ -37,8 +46,9 @@ function suiviRow(t) {
 
 function renderSuivi() {
   const today = new Date(suivi_data.today + "T00:00:00");
-  const horizonDays = parseInt(suivi_filters.horizon) * 31;
-  const horizonDate = new Date(today.getTime() + horizonDays * 86400000);
+  const horizonDate = suivi_filters.horizonDate
+    ? new Date(suivi_filters.horizonDate + "T00:00:00")
+    : new Date(today.getTime() + parseInt(suivi_filters.horizon) * 31 * 86400000);
 
   const datedTasks = suivi_data.tasks.filter(t => t.start_date && t.end_date);
   const filtered = datedTasks.filter(suiviTaskMatchesResponsible);
@@ -85,8 +95,16 @@ document.addEventListener("DOMContentLoaded", () => {
       document.querySelectorAll('.pill-filter[data-filter-type="horizon"]').forEach(p => p.classList.remove("active"));
       pill.classList.add("active");
       suivi_filters.horizon = pill.dataset.value;
+      suivi_filters.horizonDate = null;
+      document.getElementById("horizon-date-picker").value = "";
       renderSuivi();
     });
+  });
+  document.getElementById("horizon-date-picker").addEventListener("change", (e) => {
+    if (!e.target.value) return;
+    document.querySelectorAll('.pill-filter[data-filter-type="horizon"]').forEach(p => p.classList.remove("active"));
+    suivi_filters.horizonDate = e.target.value;
+    renderSuivi();
   });
   loadSuiviData();
 });

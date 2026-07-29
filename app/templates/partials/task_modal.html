@@ -14,8 +14,16 @@
         <select id="tf-category"></select>
       </div>
       <div>
-        <label>Durée (jours)</label>
-        <input type="number" id="tf-duration" min="0" step="0.5">
+        <label>Durée</label>
+        <div class="flex">
+          <input type="number" id="tf-duration" min="0" step="0.5" style="flex:1">
+          <select id="tf-duration-unit" style="flex:1">
+            <option value="hour">heure(s)</option>
+            <option value="day" selected>jour(s)</option>
+            <option value="week">semaine(s)</option>
+            <option value="month">mois</option>
+          </select>
+        </div>
       </div>
     </div>
 
@@ -55,10 +63,15 @@
     </select>
 
     <div class="section-title">Dépendances (démarre après la fin de...)</div>
+    <p class="muted" style="font-size:12px;margin-top:-4px">
+      Délai en jours : <strong>positif</strong> = attend X jours après la fin
+      de la tâche précédente (lag) ; <strong>négatif</strong> = peut démarrer
+      X jours avant que la précédente soit terminée, chevauchement (lead).
+    </p>
     <div id="tf-dependencies-list"></div>
     <div class="flex mt">
       <select id="tf-dep-select" style="flex:2"></select>
-      <input type="number" id="tf-dep-lag" placeholder="délai (j)" value="0" style="flex:1">
+      <input type="number" id="tf-dep-lag" placeholder="délai (j), - possible" value="0" style="flex:1">
       <button type="button" class="secondary" onclick="addDependency()">Ajouter</button>
     </div>
 

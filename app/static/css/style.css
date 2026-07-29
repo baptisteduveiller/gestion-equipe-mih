@@ -183,6 +183,24 @@ table th { color: var(--text-muted); font-weight: 600; font-size: 12px; text-tra
 
 .section-title { font-size: 15px; font-weight: 700; margin: 18px 0 8px; }
 
+.mention-suggestion-item.active, .mention-suggestion-item:hover { background: var(--primary); color: white; }
+
+.segmented-control {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.segmented-control button {
+  border-radius: 0;
+  border: none;
+  background: var(--surface);
+  color: var(--text);
+  padding: 8px 12px;
+}
+.segmented-control button.active { background: var(--primary); color: white; }
+.segmented-control button:not(:last-child) { border-right: 1px solid var(--border); }
+
 .two-col { display: grid; grid-template-columns: 1fr; gap: 16px; }
 @media (min-width: 900px) {
   .two-col { grid-template-columns: 1fr 1fr; }

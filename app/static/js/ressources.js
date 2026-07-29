@@ -1,10 +1,21 @@
 let volunteers_data = [];
 let currentVolunteerId = null;
+let volunteerSearchTerm = "";
+let volunteerSortDir = "asc";
 
 async function loadVolunteers() {
   volunteers_data = await apiFetch("/api/volunteers");
   renderVolunteers();
   loadConflicts();
+  openVolunteerFromHash();
+}
+
+function openVolunteerFromHash() {
+  const match = window.location.hash.match(/^#volunteer-(\d+)$/);
+  if (match) {
+    const volunteerId = parseInt(match[1]);
+    if (volunteers_data.some(v => v.id === volunteerId)) openVolunteerModal(volunteerId);
+  }
 }
 
 async function loadConflicts() {
@@ -19,7 +30,9 @@ async function loadConflicts() {
 
 function renderVolunteers() {
   const container = document.getElementById("volunteers-list");
-  container.innerHTML = volunteers_data.map(v => `
+  let list = volunteers_data.filter(v => v.name.toLowerCase().includes(volunteerSearchTerm.toLowerCase()));
+  list = list.slice().sort((a, b) => volunteerSortDir === "asc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name));
+  container.innerHTML = list.map(v => `
     <div class="card" style="cursor:pointer" onclick="openVolunteerModal(${v.id})">
       <div class="flex between">
         <strong>${v.name}</strong>
@@ -29,7 +42,7 @@ function renderVolunteers() {
       ${v.skills ? `<div style="font-size:13px;margin-top:6px">🛠️ ${v.skills}</div>` : ""}
       ${v.unavailabilities.length ? `<div style="font-size:12px;margin-top:6px" class="muted">Indisponible : ${v.unavailabilities.map(u => u.start_date + " → " + u.end_date).join(", ")}</div>` : ""}
     </div>
-  `).join("") || '<p class="muted">Aucun bénévole enregistré.</p>';
+  `).join("") || `<p class="muted">${volunteers_data.length ? "Aucun bénévole ne correspond à la recherche." : "Aucun bénévole enregistré."}</p>`;
 }
 
 function openNewVolunteerModal() {
@@ -62,7 +75,9 @@ async function openVolunteerModal(id) {
   const tasks = await apiFetch(`/api/volunteers/${id}/tasks`);
   document.getElementById("vf-tasks").innerHTML = tasks.map(t => `
     <div class="flex between" style="padding:4px 0">
-      <span>${t.task_name} ${t.start_date ? "(" + t.start_date + (t.start_time ? " " + t.start_time.slice(0, 5) : "") + (t.end_time ? "-" + t.end_time.slice(0, 5) : "") + ")" : ""}</span>
+      <label class="flex" style="flex:1"><input type="checkbox" class="vf-task-checkbox" value="${t.task_id}" style="width:auto">
+        ${t.task_name} ${t.start_date ? "(" + t.start_date + (t.start_time ? " " + t.start_time.slice(0, 5) : "") + (t.end_time ? "-" + t.end_time.slice(0, 5) : "") + ")" : ""}
+      </label>
       <button type="button" class="secondary" onclick="emailDraft(${id}, ${t.task_id})">✉️ Email dispo</button>
     </div>
   `).join("") || '<p class="muted">Aucune tâche assignée sur ce projet</p>';
@@ -117,9 +132,55 @@ async function removeUnavailability(unavailId) {
 
 async function emailDraft(volunteerId, taskId) {
   const draft = await apiFetch(`/api/volunteers/${volunteerId}/email-draft?task_id=${taskId}`);
-  if (!draft.to) { showToast("Ce bénévole n'a pas d'adresse email enregistrée."); return; }
-  const url = `mailto:${encodeURIComponent(draft.to)}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`;
+  openEmailPreview(draft);
+}
+
+async function emailDraftMulti() {
+  const ids = Array.from(document.querySelectorAll(".vf-task-checkbox:checked")).map(cb => cb.value);
+  if (ids.length === 0) { showToast("Cochez au moins une tâche pour un email groupé."); return; }
+  const draft = await apiFetch(`/api/volunteers/${currentVolunteerId}/email-draft-multi?task_ids=${ids.join(",")}`);
+  openEmailPreview(draft);
+}
+
+function openEmailPreview(draft) {
+  document.getElementById("ep-to").value = draft.to || "";
+  document.getElementById("ep-subject").value = draft.subject || "";
+  document.getElementById("ep-body").value = draft.body || "";
+  if (!draft.to) showToast("Ce bénévole n'a pas d'adresse email enregistrée — vous pouvez tout de même copier le texte.");
+  document.getElementById("email-preview-overlay").classList.remove("hidden");
+}
+
+function closeEmailPreview() {
+  document.getElementById("email-preview-overlay").classList.add("hidden");
+}
+
+async function copyEmailPreview() {
+  const text = document.getElementById("ep-body").value;
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast("Texte copié dans le presse-papier.");
+  } catch (e) {
+    showToast("Impossible de copier automatiquement : sélectionnez et copiez le texte manuellement.");
+  }
+}
+
+function openMailClient() {
+  const to = document.getElementById("ep-to").value;
+  const subject = document.getElementById("ep-subject").value;
+  const body = document.getElementById("ep-body").value;
+  const url = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   window.location.href = url;
 }
 
-document.addEventListener("DOMContentLoaded", loadVolunteers);
+document.addEventListener("DOMContentLoaded", () => {
+  loadVolunteers();
+  document.getElementById("volunteer-search").addEventListener("input", (e) => {
+    volunteerSearchTerm = e.target.value;
+    renderVolunteers();
+  });
+  document.getElementById("volunteer-sort-btn").addEventListener("click", (e) => {
+    volunteerSortDir = volunteerSortDir === "asc" ? "desc" : "asc";
+    e.target.textContent = volunteerSortDir === "asc" ? "Trier A→Z" : "Trier Z→A";
+    renderVolunteers();
+  });
+});

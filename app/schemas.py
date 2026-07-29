@@ -19,6 +19,7 @@ class TaskCreate(BaseModel):
     category_id: Optional[int] = None
     parent_task_id: Optional[int] = None
     duration_days: float = 1
+    duration_unit: str = "day"
     is_milestone: bool = False
     anchor: Optional[str] = None  # 'before_j' | 'after_j' | None
     anchor_offset_days: int = 0
@@ -33,6 +34,7 @@ class TaskUpdate(BaseModel):
     category_id: Optional[int] = None
     parent_task_id: Optional[int] = None
     duration_days: Optional[float] = None
+    duration_unit: Optional[str] = None
     progress_percent: Optional[int] = None
     status: Optional[str] = None
     is_milestone: Optional[bool] = None

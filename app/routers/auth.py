@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.config import BASE_DIR
@@ -116,15 +117,28 @@ def toggle_admin(
     admin: User = Depends(require_admin),
 ):
     user = db.get(User, user_id)
-    if user:
-        if user.is_admin:
-            admin_count = db.query(User).filter(User.is_admin == True).count()  # noqa: E712
-            if admin_count <= 1:
-                return RedirectResponse(
-                    url="/members?error=" + _last_admin_error(),
-                    status_code=303,
-                )
-        user.is_admin = not user.is_admin
+    if not user:
+        return RedirectResponse(url="/members", status_code=303)
+
+    if user.is_admin:
+        # Retrait d'admin : vérification ET mise à jour dans une seule
+        # requête SQL atomique, pour ne jamais pouvoir tomber à zéro
+        # administrateur même en cas de double-clic ou de requêtes
+        # quasi simultanées (un bug de ce type est survenu en production :
+        # la vérification et l'écriture se faisaient avant en deux étapes
+        # séparées, laissant une fenêtre de course entre les deux).
+        result = db.execute(
+            text(
+                "UPDATE users SET is_admin = 0 WHERE id = :uid AND is_admin = 1 "
+                "AND (SELECT COUNT(*) FROM users WHERE is_admin = 1) > 1"
+            ),
+            {"uid": user_id},
+        )
+        db.commit()
+        if result.rowcount == 0:
+            return RedirectResponse(url="/members?error=" + _last_admin_error(), status_code=303)
+    else:
+        user.is_admin = True
         db.commit()
     return RedirectResponse(url="/members", status_code=303)
 
@@ -141,14 +155,19 @@ def delete_member(
     admin: User = Depends(require_admin),
 ):
     user = db.get(User, user_id)
-    if user and user.id != admin.id:
-        if user.is_admin:
-            admin_count = db.query(User).filter(User.is_admin == True).count()  # noqa: E712
-            if admin_count <= 1:
-                return RedirectResponse(
-                    url="/members?error=" + _last_admin_error(),
-                    status_code=303,
-                )
-        db.delete(user)
-        db.commit()
+    if not user or user.id == admin.id:
+        return RedirectResponse(url="/members", status_code=303)
+
+    if user.is_admin:
+        # Même garde-fou atomique que pour le retrait d'admin : on ne
+        # supprime que si au moins un AUTRE administrateur existera après.
+        remaining_admins = db.execute(
+            text("SELECT COUNT(*) FROM users WHERE is_admin = 1 AND id != :uid"),
+            {"uid": user_id},
+        ).scalar()
+        if remaining_admins == 0:
+            return RedirectResponse(url="/members?error=" + _last_admin_error(), status_code=303)
+
+    db.delete(user)
+    db.commit()
     return RedirectResponse(url="/members", status_code=303)

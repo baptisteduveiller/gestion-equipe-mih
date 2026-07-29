@@ -120,6 +120,9 @@ def toggle_admin(
     if not user:
         return RedirectResponse(url="/members", status_code=303)
 
+    if user.is_admin and user.is_protected:
+        return RedirectResponse(url="/members?error=" + _protected_account_error(), status_code=303)
+
     if user.is_admin:
         # Retrait d'admin : vérification ET mise à jour dans une seule
         # requête SQL atomique, pour ne jamais pouvoir tomber à zéro
@@ -148,6 +151,11 @@ def _last_admin_error() -> str:
     return quote("Impossible de retirer le rôle administrateur : il doit toujours rester au moins un administrateur. Désignez d'abord un autre administrateur.")
 
 
+def _protected_account_error() -> str:
+    from urllib.parse import quote
+    return quote("Ce compte est protégé : son rôle administrateur ne peut pas être retiré ni le compte supprimé.")
+
+
 @router.post("/members/{user_id}/delete")
 def delete_member(
     user_id: int,
@@ -157,6 +165,9 @@ def delete_member(
     user = db.get(User, user_id)
     if not user or user.id == admin.id:
         return RedirectResponse(url="/members", status_code=303)
+
+    if user.is_protected:
+        return RedirectResponse(url="/members?error=" + _protected_account_error(), status_code=303)
 
     if user.is_admin:
         # Même garde-fou atomique que pour le retrait d'admin : on ne

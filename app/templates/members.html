@@ -8,17 +8,21 @@
   <tbody>
   {% for u in users %}
     <tr>
-      <td>{{ u.name }}</td>
+      <td>{{ u.name }} {% if u.is_protected %}<span title="Compte protégé : ne peut pas perdre son rôle admin ni être supprimé">🔒</span>{% endif %}</td>
       <td>{{ u.email }}</td>
       <td>{{ '✅' if u.is_admin else '' }}</td>
       <td class="flex">
-        <form method="post" action="/members/{{ u.id }}/toggle-admin">
-          <button type="submit" class="secondary">{{ 'Retirer admin' if u.is_admin else 'Rendre admin' }}</button>
-        </form>
-        {% if u.id != current_user.id %}
-        <form method="post" action="/members/{{ u.id }}/delete" onsubmit="return confirm('Supprimer ce membre ?');">
-          <button type="submit" class="danger">Supprimer</button>
-        </form>
+        {% if u.is_protected %}
+          <span class="muted" style="font-size:12px">Compte protégé</span>
+        {% else %}
+          <form method="post" action="/members/{{ u.id }}/toggle-admin">
+            <button type="submit" class="secondary">{{ 'Retirer admin' if u.is_admin else 'Rendre admin' }}</button>
+          </form>
+          {% if u.id != current_user.id %}
+          <form method="post" action="/members/{{ u.id }}/delete" onsubmit="return confirm('Supprimer ce membre ?');">
+            <button type="submit" class="danger">Supprimer</button>
+          </form>
+          {% endif %}
         {% endif %}
       </td>
     </tr>

@@ -15,6 +15,11 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Compte protégé : son rôle admin ne peut jamais être retiré et le
+    # compte ne peut jamais être supprimé, quel que soit le nombre
+    # d'autres administrateurs restants (filet de sécurité supplémentaire
+    # suite à un incident réel de perte totale d'accès admin).
+    is_protected: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)
     )

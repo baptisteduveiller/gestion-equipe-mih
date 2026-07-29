@@ -7,7 +7,7 @@ from app.config import BASE_DIR, SECRET_KEY
 from app.database import Base, engine, SessionLocal
 from app.services.auth import NotAuthenticated
 from app.services.current_project import NoProjectSelected
-from app.services.bootstrap import run_bootstrap
+from app.services.bootstrap import ensure_protected_account, run_bootstrap
 from app.services.migrations import run_lightweight_migrations
 
 import app.models  # noqa: F401  (enregistre tous les modèles sur Base)
@@ -25,6 +25,7 @@ def on_startup():
     db = SessionLocal()
     try:
         run_bootstrap(db)
+        ensure_protected_account(db)
     finally:
         db.close()
 

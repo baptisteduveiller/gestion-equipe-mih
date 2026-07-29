@@ -26,5 +26,9 @@ INITIAL_ORGANIZERS = [
 ]
 DEFAULT_ADMIN_PASSWORD = "changeme123"
 
+# Compte protégé : ne peut jamais perdre son rôle admin ni être supprimé
+# (voir app/services/bootstrap.py: ensure_protected_account)
+PROTECTED_ACCOUNT_EMAIL = "baptiste@example.com"
+
 VAPID_PRIVATE_KEY_FILE = DATA_DIR / "vapid_private.pem"
 VAPID_PUBLIC_KEY_FILE = DATA_DIR / "vapid_public.txt"

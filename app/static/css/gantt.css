@@ -38,6 +38,14 @@
   text-overflow: ellipsis;
 }
 .gantt-sidebar-cell.header { font-weight: 700; z-index: 7; height: 100%; position: relative; }
+.gantt-row-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 0;
+}
+.gantt-toggle, .gantt-row-add-btn { flex: 0 0 auto; }
 .gantt-sidebar-resize-handle {
   position: absolute;
   top: 0; right: -3px; bottom: 0;

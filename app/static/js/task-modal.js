@@ -13,6 +13,7 @@ function initTaskModal(tasks, categories, reloadFn) {
   _tmTasks = tasks;
   _tmCategories = categories;
   _tmReload = reloadFn;
+  _tmConnectChatSocket();
 }
 
 function tmTaskById(id) { return _tmTasks.find(t => t.id === id); }
@@ -35,11 +36,9 @@ function populateSelects() {
   const depSelect = document.getElementById("tf-dep-select");
   depSelect.innerHTML = _tmTasks.filter(t => t.id !== currentTaskId).map(t => `<option value="${t.id}">${t.name}</option>`).join("");
 
-  const assignSelect = document.getElementById("tf-assign-select");
-  let opts = "";
-  for (const u of window.CURRENT_USERS || []) opts += `<option value="user:${u.id}">${u.name} (organisateur)</option>`;
-  for (const v of window.CURRENT_VOLUNTEERS || []) opts += `<option value="volunteer:${v.id}">${v.name} (bénévole)</option>`;
-  assignSelect.innerHTML = opts;
+  document.getElementById("tf-assign-search").value = "";
+  _tmSelectedAssignValue = null;
+  setupAssignAutocomplete();
 
   const respDiv = document.getElementById("tf-responsibles");
   respDiv.innerHTML = (window.CURRENT_USERS || []).map(u => `
@@ -75,6 +74,7 @@ function openNewTaskModal(context) {
   document.getElementById("tf-revenue-actual").value = "";
   updateTimingFieldsVisibility();
   document.getElementById("task-modal-overlay").classList.remove("hidden");
+  _tmSetChatEnabled(false);
 }
 
 function openTaskModal(taskId) {
@@ -133,6 +133,8 @@ function openTaskModal(taskId) {
 
   updateTimingFieldsVisibility();
   document.getElementById("task-modal-overlay").classList.remove("hidden");
+  _tmSetChatEnabled(true);
+  loadTaskChatMessages(taskId);
 }
 
 function closeTaskModal() {
@@ -268,12 +270,53 @@ async function removeDependency(taskId, dependencyId) {
   openTaskModal(taskId);
 }
 
+let _tmSelectedAssignValue = null;
+
+function _tmAssignCandidates() {
+  const users = (window.CURRENT_USERS || []).map(u => ({ value: `user:${u.id}`, name: u.name, label: `${u.name} (organisateur)` }));
+  const volunteers = (window.CURRENT_VOLUNTEERS || []).map(v => ({ value: `volunteer:${v.id}`, name: v.name, label: `${v.name} (bénévole)` }));
+  return [...users, ...volunteers];
+}
+
+function setupAssignAutocomplete() {
+  const input = document.getElementById("tf-assign-search");
+  const box = document.getElementById("tf-assign-suggestions");
+  if (input.dataset.bound) return;
+  input.dataset.bound = "1";
+
+  input.addEventListener("input", () => {
+    _tmSelectedAssignValue = null;
+    const query = input.value.trim().toLowerCase();
+    if (!query) { box.classList.add("hidden"); return; }
+    const matches = _tmAssignCandidates().filter(c => c.name.toLowerCase().includes(query));
+    if (matches.length === 0) { box.classList.add("hidden"); return; }
+    box.innerHTML = matches.map(c => `
+      <div class="mention-suggestion-item" style="padding:6px 10px;cursor:pointer;border-radius:4px"
+           data-value="${c.value}" data-label="${c.label}">${c.label}</div>
+    `).join("");
+    box.querySelectorAll("[data-value]").forEach(el => {
+      el.addEventListener("click", () => {
+        _tmSelectedAssignValue = el.dataset.value;
+        input.value = el.dataset.label;
+        box.classList.add("hidden");
+      });
+    });
+    box.classList.remove("hidden");
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target.id !== "tf-assign-search") box.classList.add("hidden");
+  });
+}
+
 async function addAssignment() {
-  const val = document.getElementById("tf-assign-select").value;
-  if (!val || !currentTaskId) return;
-  const [kind, id] = val.split(":");
+  if (!_tmSelectedAssignValue || !currentTaskId) {
+    showToast("Sélectionnez une personne dans la liste de suggestions.");
+    return;
+  }
+  const [kind, id] = _tmSelectedAssignValue.split(":");
   const payload = kind === "user" ? { user_id: parseInt(id) } : { volunteer_id: parseInt(id) };
   await apiFetch(`/api/tasks/${currentTaskId}/assignments`, { method: "POST", body: JSON.stringify(payload) });
+  _tmSelectedAssignValue = null;
   await _tmReload();
   openTaskModal(currentTaskId);
 }
@@ -290,9 +333,94 @@ async function removeAssignment(assignmentId) {
   if (currentTaskId) openTaskModal(currentTaskId);
 }
 
-function openTaskChat() {
-  if (currentTaskId) window.location.href = `/chat?task_id=${currentTaskId}`;
+// ---- Chat de la tâche, intégré directement dans la fenêtre de détail ----
+let _tmChatSocket = null;
+let _tmChatConnected = false;
+
+function _tmWsProtocol() { return window.location.protocol === "https:" ? "wss:" : "ws:"; }
+
+function _tmConnectChatSocket() {
+  if (_tmChatConnected || !window.CURRENT_PROJECT_ID) return;
+  _tmChatConnected = true;
+  _tmChatSocket = new WebSocket(`${_tmWsProtocol()}//${window.location.host}/ws/chat/${window.CURRENT_PROJECT_ID}`);
+  _tmChatSocket.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    if (data.type === "message" && currentTaskId && data.message.task_id === currentTaskId) {
+      _tmAppendChatMessage(data.message);
+    }
+  };
+  _tmChatSocket.onclose = () => {
+    _tmChatConnected = false;
+    setTimeout(_tmConnectChatSocket, 2000);
+  };
 }
+
+function _tmSetChatEnabled(enabled) {
+  document.getElementById("tf-chat-input").disabled = !enabled;
+  document.getElementById("tf-open-chat-page-link").classList.toggle("hidden", !enabled);
+  if (!enabled) {
+    document.getElementById("tf-chat-messages").innerHTML = '<p class="muted" style="font-size:12px">Enregistrez la tâche pour activer son chat.</p>';
+  }
+}
+
+function _tmEscapeHtml(s) {
+  const d = document.createElement("div");
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function _tmLinkifyMentions(text) {
+  return text.replace(/@([A-Za-zÀ-ÿ]+)/g, '<strong style="color:var(--primary)">@$1</strong>');
+}
+
+function _tmAppendChatMessage(msg) {
+  const container = document.getElementById("tf-chat-messages");
+  const div = document.createElement("div");
+  div.style.marginBottom = "10px";
+  const isMe = msg.user_id === window.CURRENT_USER_ID;
+  const time = new Date(msg.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  div.innerHTML = `
+    <div style="font-size:12px;color:var(--text-muted)">${isMe ? "Vous" : _tmEscapeHtml(msg.author_name)} · ${time}</div>
+    <div>${_tmLinkifyMentions(_tmEscapeHtml(msg.content))}</div>
+  `;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+async function loadTaskChatMessages(taskId) {
+  const container = document.getElementById("tf-chat-messages");
+  container.innerHTML = "";
+  const messages = await apiFetch(`/api/chat/messages?task_id=${taskId}`);
+  for (const m of messages) _tmAppendChatMessage(m);
+}
+
+function sendTaskChatMessage() {
+  const input = document.getElementById("tf-chat-input");
+  const content = input.value.trim();
+  if (!content || !currentTaskId) return;
+  if (!_tmChatSocket || _tmChatSocket.readyState !== WebSocket.OPEN) {
+    showToast("Connexion au chat en cours, réessayez dans un instant.");
+    return;
+  }
+  _tmChatSocket.send(JSON.stringify({ content, task_id: currentTaskId }));
+  input.value = "";
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const input = document.getElementById("tf-chat-input");
+  if (input) {
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); sendTaskChatMessage(); }
+    });
+  }
+  const link = document.getElementById("tf-open-chat-page-link");
+  if (link) {
+    link.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (currentTaskId) window.location.href = `/chat?task_id=${currentTaskId}`;
+    });
+  }
+});
 
 function showDominoModal(diff, onConfirm) {
   const list = document.getElementById("domino-list");

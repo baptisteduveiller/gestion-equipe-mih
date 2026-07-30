@@ -6,6 +6,7 @@ const SUIVI_STATUS_LABELS = { todo: "À faire", in_progress: "En cours", done: "
 async function loadSuiviData() {
   suivi_data = await apiFetch("/api/gantt-data");
   window.TODAY_ISO = suivi_data.today;
+  window.CURRENT_PROJECT_ID = suivi_data.project.id;
   initTaskModal(suivi_data.tasks, suivi_data.categories, loadSuiviData);
   renderSuivi();
   openTaskFromHash();

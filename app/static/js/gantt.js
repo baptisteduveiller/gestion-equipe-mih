@@ -25,6 +25,7 @@ function daysBetween(a, b) { return Math.round((startOfDay(b) - startOfDay(a)) /
 async function loadGanttData() {
   ganttData = await apiFetch("/api/gantt-data");
   window.TODAY_ISO = ganttData.today;
+  window.CURRENT_PROJECT_ID = ganttData.project.id;
   initTaskModal(ganttData.tasks, ganttData.categories, loadGanttData);
   render();
 }
@@ -272,10 +273,12 @@ function renderRows(rows, range, width) {
       toggle.onclick = () => toggleCategoryCollapse(row.item.id, !row.item.collapsed);
       sidebar.appendChild(toggle);
       const label = document.createElement("span");
+      label.className = "gantt-row-label";
       label.textContent = row.item.name;
-      label.style.flex = "1";
+      label.title = row.item.name;
       sidebar.appendChild(label);
       const addBtn = document.createElement("span");
+      addBtn.className = "gantt-row-add-btn";
       addBtn.textContent = "+";
       addBtn.style.cursor = "pointer";
       addBtn.title = "Ajouter une tâche";
@@ -290,12 +293,14 @@ function renderRows(rows, range, width) {
       if (hasChildren) toggle.onclick = () => toggleTaskCollapse(t.id, !t.collapsed);
       sidebar.appendChild(toggle);
       const label = document.createElement("span");
+      label.className = "gantt-row-label";
       label.textContent = t.name;
-      label.style.flex = "1";
+      label.title = t.name;
       label.style.cursor = "pointer";
       label.onclick = () => openTaskModal(t.id);
       sidebar.appendChild(label);
       const addBtn = document.createElement("span");
+      addBtn.className = "gantt-row-add-btn";
       addBtn.textContent = "+";
       addBtn.style.cursor = "pointer";
       addBtn.title = "Ajouter une sous-tâche";
@@ -573,9 +578,12 @@ document.addEventListener("DOMContentLoaded", () => {
       render();
     });
   });
-  document.getElementById("color-mode-select").addEventListener("change", (e) => {
-    colorMode = e.target.value;
-    render();
+  document.querySelectorAll(".color-mode-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      colorMode = btn.dataset.mode;
+      document.querySelectorAll(".color-mode-btn").forEach(b => b.classList.toggle("active", b === btn));
+      render();
+    });
   });
   document.getElementById("add-category-btn").addEventListener("click", async () => {
     const name = prompt("Nom de la catégorie :");

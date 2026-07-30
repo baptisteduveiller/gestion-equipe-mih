@@ -80,9 +80,10 @@
 
     <div class="section-title">Personnes assignées (exécution)</div>
     <div id="tf-assignments-list"></div>
-    <div class="flex mt">
-      <select id="tf-assign-select" style="flex:2"></select>
+    <div class="flex mt" style="position:relative">
+      <input type="text" id="tf-assign-search" placeholder="Rechercher un organisateur ou bénévole..." style="flex:2" autocomplete="off">
       <button type="button" class="secondary" onclick="addAssignment()">Assigner</button>
+      <div id="tf-assign-suggestions" class="card hidden" style="position:absolute;top:38px;left:0;right:90px;z-index:20;padding:4px;max-height:220px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.15)"></div>
     </div>
 
     <div class="section-title">Champs financiers (optionnels)</div>
@@ -93,12 +94,19 @@
       <div><label>Revenu réel</label><input type="number" step="0.01" id="tf-revenue-actual"></div>
     </div>
 
+    <div class="section-title flex between">
+      <span>💬 Chat de la tâche</span>
+      <a href="#" id="tf-open-chat-page-link" style="font-size:12px">Ouvrir dans l'onglet Chat →</a>
+    </div>
+    <div id="tf-chat-messages" style="max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);padding:8px;background:var(--bg)"></div>
+    <div class="flex mt">
+      <input type="text" id="tf-chat-input" placeholder="Écrire un message... (@nom pour mentionner)" autocomplete="off">
+      <button type="button" onclick="sendTaskChatMessage()">Envoyer</button>
+    </div>
+
     <div class="flex between mt" style="margin-top:20px">
-      <button type="button" class="secondary" onclick="openTaskChat()">💬 Chat de la tâche</button>
-      <div class="flex">
-        <button type="button" class="danger" onclick="deleteCurrentTask()">Supprimer</button>
-        <button type="button" onclick="saveTask()">Enregistrer</button>
-      </div>
+      <button type="button" class="danger" onclick="deleteCurrentTask()">Supprimer</button>
+      <button type="button" onclick="saveTask()">Enregistrer</button>
     </div>
   </div>
 </div>

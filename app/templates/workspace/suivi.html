@@ -35,6 +35,7 @@
 {% endblock %}
 {% block scripts %}
 <script>
+window.CURRENT_USER_ID = {{ user.id }};
 window.CURRENT_USERS = [{% for u in users %}{id:{{ u.id }}, name:{{ u.name|tojson }}}{{ ',' if not loop.last }}{% endfor %}];
 window.CURRENT_VOLUNTEERS = [{% for v in volunteers %}{id:{{ v.id }}, name:{{ v.name|tojson }}}{{ ',' if not loop.last }}{% endfor %}];
 </script>

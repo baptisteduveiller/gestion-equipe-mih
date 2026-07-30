@@ -129,16 +129,21 @@ def compute_schedule(tasks: list[Task], dependencies: list[TaskDependency], jour
         propagation depuis une dépendance (avant ou arrière) — conformément
         au cahier des charges, une tâche liée par dépendance n'a pas besoin
         de date saisie manuellement, même si cette date est déjà en base
-        (valeur par défaut laissée lors de sa création)."""
+        (valeur par défaut laissée lors de sa création).
+
+        `end_date` n'est JAMAIS lue depuis la base ici : elle est toujours
+        recalculée à partir de `start_date + duration_days`. Un bug réel a
+        été causé par l'inverse (utiliser une `end_date` déjà stockée) :
+        une tâche d'abord ancrée au jour J puis repassée en "dates fixes"
+        gardait son ancienne `end_date` (calculée pour un tout autre
+        contexte), ignorant totalement la nouvelle durée saisie — d'où des
+        barres de Gantt anormalement courtes (voire incohérentes, fin
+        avant début) malgré une durée correcte en base."""
         progressed = False
         for t in tasks:
             if t.id in resolved or t.anchor is not None:
                 continue
-            if t.start_date and t.end_date:
-                resolved[t.id] = (t.start_date, t.end_date)
-                unresolved_ids.discard(t.id)
-                progressed = True
-            elif t.start_date:
+            if t.start_date:
                 end = t.start_date + _duration_delta(t.duration_days)
                 resolved[t.id] = (t.start_date, end)
                 unresolved_ids.discard(t.id)

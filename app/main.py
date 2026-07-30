@@ -26,8 +26,20 @@ def on_startup():
     try:
         run_bootstrap(db)
         ensure_protected_account(db)
+        _recompute_all_projects(db)
     finally:
         db.close()
+
+
+def _recompute_all_projects(db) -> None:
+    """Recalcule le planning de tous les projets au démarrage : corrige
+    automatiquement, sans intervention manuelle, les tâches déjà affectées
+    par le bug de end_date figée (voir scheduler.seed_manual_dates)."""
+    from app.models.project import Project
+    from app.services.scheduler import apply_schedule
+
+    for project in db.query(Project).all():
+        apply_schedule(db, project.id)
 
 
 @app.exception_handler(NotAuthenticated)

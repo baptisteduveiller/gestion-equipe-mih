@@ -16,15 +16,20 @@ router = APIRouter()
 @router.get("/manifest.json")
 def manifest():
     return JSONResponse({
+        "id": "/app",
         "name": "Gestion de projets d'équipe",
         "short_name": "Équipe",
         "start_url": "/app",
+        "scope": "/",
         "display": "standalone",
         "background_color": "#f4f6f9",
         "theme_color": "#2563eb",
         "icons": [
-            {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
-            {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+            # Pas de purpose "maskable" ici : l'icône MIH remplit tout le
+            # cadre sans marge de sécurité, la déclarer maskable ferait
+            # rogner le logo par le masque adaptatif d'Android.
+            {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
         ],
     })
 

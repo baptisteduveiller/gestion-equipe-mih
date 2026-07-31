@@ -27,3 +27,51 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/service-worker.js").catch(() => {});
   });
 }
+
+// ---- Bandeau d'aide à l'installation PWA, adapté à l'appareil ----
+(function setupInstallBanner() {
+  const banner = document.getElementById("pwa-install-banner");
+  if (!banner) return;
+
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  if (isStandalone) return;
+  if (localStorage.getItem("pwa_install_dismissed") === "1") return;
+
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  const textEl = document.getElementById("pwa-install-text");
+  const actionBtn = document.getElementById("pwa-install-action");
+  const dismissBtn = document.getElementById("pwa-install-dismiss");
+
+  let deferredPrompt = null;
+
+  if (isIOS) {
+    textEl.textContent = "📲 Installez cette application : appuyez sur le bouton Partager (⬆️) puis « Sur l'écran d'accueil ».";
+    banner.classList.remove("hidden");
+  } else {
+    textEl.textContent = "📲 Installez cette application pour un accès plus rapide (menu du navigateur ⋮ → « Installer l'application » ou « Ajouter à l'écran d'accueil »).";
+    banner.classList.remove("hidden");
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      actionBtn.classList.remove("hidden");
+    });
+    actionBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      actionBtn.classList.add("hidden");
+      banner.classList.add("hidden");
+    });
+  }
+
+  dismissBtn.addEventListener("click", () => {
+    banner.classList.add("hidden");
+    localStorage.setItem("pwa_install_dismissed", "1");
+  });
+
+  window.addEventListener("appinstalled", () => {
+    banner.classList.add("hidden");
+    localStorage.setItem("pwa_install_dismissed", "1");
+  });
+})();

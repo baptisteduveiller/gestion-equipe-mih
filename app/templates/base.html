@@ -57,6 +57,15 @@
 <main class="content">
 {% block content %}{% endblock %}
 </main>
+{% if user %}
+<div class="pwa-install-banner hidden" id="pwa-install-banner">
+  <span id="pwa-install-text"></span>
+  <span class="flex" style="gap:8px;flex:0 0 auto">
+    <button type="button" id="pwa-install-action" class="secondary hidden">Installer</button>
+    <button type="button" id="pwa-install-dismiss" class="secondary">✕</button>
+  </span>
+</div>
+{% endif %}
 <div class="toast-container" id="toast-container"></div>
 <script src="/static/js/app.js?v={{ ASSET_V }}"></script>
 {% block scripts %}{% endblock %}

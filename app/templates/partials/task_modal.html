@@ -2,7 +2,10 @@
   <div class="modal" style="max-width:640px">
     <div class="flex between">
       <h3 id="task-modal-title">Tâche</h3>
-      <button class="secondary" onclick="closeTaskModal()">✕</button>
+      <div class="flex" style="gap:8px">
+        <button type="button" class="secondary hidden" id="tf-add-subtask-btn" onclick="addSubtaskFromModal()" title="Créer une sous-tâche de cette tâche">+ Sous-tâche</button>
+        <button class="secondary" onclick="closeTaskModal()">✕</button>
+      </div>
     </div>
 
     <label>Nom</label>
@@ -45,6 +48,24 @@
       <div><label>Heure de fin (optionnel)</label><input type="time" id="tf-end-time"></div>
     </div>
 
+    <div class="section-title">Dépendances (démarre après la fin de... ou après/avant le Jour J)</div>
+    <p class="muted" style="font-size:12px;margin-top:-4px">
+      Délai (en jours ou en mois) : <strong>positif</strong> = attend après la
+      fin de la tâche précédente / après le Jour J (lag) ; <strong>négatif</strong> =
+      peut démarrer avant que la précédente soit terminée / avant le Jour J,
+      chevauchement (lead).
+    </p>
+    <div id="tf-dependencies-list"></div>
+    <div class="flex mt" style="align-items:center">
+      <select id="tf-dep-select" style="flex:2"></select>
+      <input type="number" step="0.5" id="tf-dep-lag" placeholder="délai, - possible" value="0" style="flex:1">
+      <select id="tf-dep-lag-unit" style="flex:1">
+        <option value="day" selected>jour(s)</option>
+        <option value="month">mois</option>
+      </select>
+      <button type="button" class="secondary" onclick="addDependency()">Ajouter</button>
+    </div>
+
     <div class="section-title">Avancement</div>
     <div class="slider-row">
       <input type="range" id="tf-progress" min="0" max="100" step="5">
@@ -56,20 +77,6 @@
       <option value="in_progress">En cours</option>
       <option value="done">Terminé</option>
     </select>
-
-    <div class="section-title">Dépendances (démarre après la fin de... ou après/avant le Jour J)</div>
-    <p class="muted" style="font-size:12px;margin-top:-4px">
-      Délai en jours : <strong>positif</strong> = attend X jours après la fin
-      de la tâche précédente / après le Jour J (lag) ; <strong>négatif</strong> =
-      peut démarrer X jours avant que la précédente soit terminée / avant le
-      Jour J, chevauchement (lead).
-    </p>
-    <div id="tf-dependencies-list"></div>
-    <div class="flex mt">
-      <select id="tf-dep-select" style="flex:2"></select>
-      <input type="number" id="tf-dep-lag" placeholder="délai (j), - possible" value="0" style="flex:1">
-      <button type="button" class="secondary" onclick="addDependency()">Ajouter</button>
-    </div>
 
     <div class="section-title">Responsable(s) (organisateur)</div>
     <div id="tf-responsibles"></div>

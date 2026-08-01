@@ -61,6 +61,49 @@ function unitValueToDays(value, unit) {
   return value * factor;
 }
 
+// ---- Délai (lag/anchor) en jours ou en mois, plus lisible pour les
+// longues durées (ex: "-181 jours" -> "-6 mois avant le Jour J") ----
+function defaultLagUnit(days) {
+  return Math.abs(days) >= 60 ? "month" : "day";
+}
+
+// lag_days / anchor_offset_days sont des entiers en base : on arrondit
+// après conversion depuis l'unité affichée (jours ou mois).
+function lagUnitValueToDays(value, unit) {
+  return Math.round(unitValueToDays(value, unit));
+}
+
+function lagUnitSelectHtml(targetId, selectedUnit) {
+  return `<select class="dep-lag-unit" data-target="${targetId}" style="flex:1">
+    <option value="day" ${selectedUnit === "day" ? "selected" : ""}>jour(s)</option>
+    <option value="month" ${selectedUnit === "month" ? "selected" : ""}>mois</option>
+  </select>`;
+}
+
+function jourJLabelText(days) {
+  return days >= 0 ? "📍 Commence après le Jour J de" : "📍 Termine avant le Jour J de";
+}
+
+function updateJourJLabel() {
+  const input = document.getElementById("dep-lag-jourj");
+  const label = document.getElementById("dep-jourj-label");
+  if (!input || !label) return;
+  const unit = input.dataset.lastunit || "day";
+  const days = unitValueToDays(parseFloat(input.value) || 0, unit);
+  label.textContent = jourJLabelText(days);
+}
+
+document.addEventListener("change", (e) => {
+  if (!e.target.classList.contains("dep-lag-unit")) return;
+  const input = document.getElementById(e.target.dataset.target);
+  if (!input) return;
+  const prevUnit = input.dataset.lastunit || "day";
+  const days = unitValueToDays(parseFloat(input.value) || 0, prevUnit);
+  input.value = daysToUnitValue(days, e.target.value);
+  input.dataset.lastunit = e.target.value;
+  if (e.target.dataset.target === "dep-lag-jourj") updateJourJLabel();
+});
+
 function populateSelects() {
   const catSelect = document.getElementById("tf-category");
   catSelect.innerHTML = _tmCategories.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
@@ -78,6 +121,7 @@ function populateSelects() {
       return `<option value="${t.id}">${num ? num + " " : ""}${t.name}</option>`;
     }).join("");
   document.getElementById("tf-dep-lag").value = 0;
+  document.getElementById("tf-dep-lag-unit").value = "day";
 
   document.getElementById("tf-assign-search").value = "";
   _tmSelectedAssignValue = null;
@@ -94,6 +138,7 @@ function openNewTaskModal(context) {
   currentTaskId = null;
   populateSelects();
   document.getElementById("task-modal-title").textContent = "Nouvelle tâche";
+  document.getElementById("tf-add-subtask-btn").classList.add("hidden");
   document.getElementById("tf-name").value = "";
   document.getElementById("tf-category").value = context.category_id || "";
   document.getElementById("tf-duration").value = 1;
@@ -102,6 +147,7 @@ function openNewTaskModal(context) {
   document.getElementById("tf-milestone").checked = false;
   document.getElementById("tf-dep-select").value = "";
   document.getElementById("tf-dep-lag").value = 0;
+  document.getElementById("tf-dep-lag-unit").value = "day";
   document.getElementById("tf-start-date").disabled = false;
   document.getElementById("tf-start-date").value = window.TODAY_ISO || "";
   document.getElementById("tf-end-date").value = "";
@@ -126,6 +172,7 @@ function openTaskModal(taskId) {
   const t = tmTaskById(taskId);
   populateSelects();
   document.getElementById("task-modal-title").textContent = t.name;
+  document.getElementById("tf-add-subtask-btn").classList.remove("hidden");
   document.getElementById("tf-name").value = t.name;
   document.getElementById("tf-category").value = t.category_id || "";
   document.getElementById("tf-duration-unit").value = t.duration_unit || "day";
@@ -155,9 +202,12 @@ function openTaskModal(taskId) {
   let depsHtml = "";
   if (t.anchor) {
     const jourJLag = t.anchor === "after_j" ? t.anchor_offset_days : -t.anchor_offset_days;
-    depsHtml += `<div class="flex between mt">
-      <span style="flex:2">📍 Jour J</span>
-      <input type="number" value="${jourJLag}" style="flex:1" id="dep-lag-jourj" title="délai en jours (- possible)">
+    const unit = defaultLagUnit(jourJLag);
+    depsHtml += `<div class="flex between mt" style="align-items:center">
+      <span style="flex:2" id="dep-jourj-label">${jourJLabelText(jourJLag)}</span>
+      <input type="number" step="0.5" value="${daysToUnitValue(jourJLag, unit)}" style="flex:1" id="dep-lag-jourj"
+             data-lastunit="${unit}" oninput="updateJourJLabel()" title="délai (- possible)">
+      ${lagUnitSelectHtml("dep-lag-jourj", unit)}
       <button type="button" class="secondary" onclick="saveDependencyLag(${taskId}, 'jourj')">✓</button>
       <button type="button" class="secondary" onclick="removeDependency(${taskId}, 'jourj')">✕</button>
     </div>`;
@@ -166,9 +216,12 @@ function openTaskModal(taskId) {
     const pred = tmTaskById(d.depends_on_task_id);
     const num = pred ? numbering.taskNumbers.get(pred.id) : null;
     const label = pred ? `${num ? num + " " : ""}${pred.name}` : "?";
-    return `<div class="flex between mt">
+    const unit = defaultLagUnit(d.lag_days);
+    return `<div class="flex between mt" style="align-items:center">
       <span style="flex:2">${label}</span>
-      <input type="number" value="${d.lag_days}" style="flex:1" id="dep-lag-${d.id}" title="délai en jours (- possible)">
+      <input type="number" step="0.5" value="${daysToUnitValue(d.lag_days, unit)}" style="flex:1" id="dep-lag-${d.id}"
+             data-lastunit="${unit}" title="délai (- possible)">
+      ${lagUnitSelectHtml("dep-lag-" + d.id, unit)}
       <button type="button" class="secondary" onclick="saveDependencyLag(${taskId}, ${d.id})">✓</button>
       <button type="button" class="secondary" onclick="removeDependency(${taskId}, ${d.id})">✕</button>
     </div>`;
@@ -193,6 +246,14 @@ function openTaskModal(taskId) {
 
 function closeTaskModal() {
   document.getElementById("task-modal-overlay").classList.add("hidden");
+}
+
+// Créer une sous-tâche directement depuis la fiche de la tâche courante
+// (en plus du "+" déjà présent sur chaque ligne du Gantt).
+function addSubtaskFromModal() {
+  if (!currentTaskId) return;
+  const t = tmTaskById(currentTaskId);
+  openNewTaskModal({ category_id: t.category_id, parent_task_id: t.id });
 }
 let _lastDurationUnit = "day";
 document.addEventListener("change", (e) => {
@@ -264,7 +325,9 @@ async function saveTask() {
     // création (cf. section Dépendances), comme avant cette fusion.
     const depValue = document.getElementById("tf-dep-select").value;
     if (depValue === "jourj") {
-      const lag = parseInt(document.getElementById("tf-dep-lag").value) || 0;
+      const lagUnit = document.getElementById("tf-dep-lag-unit").value;
+      const lagValue = parseFloat(document.getElementById("tf-dep-lag").value) || 0;
+      const lag = lagUnitValueToDays(lagValue, lagUnit);
       payload.anchor = lag >= 0 ? "after_j" : "before_j";
       payload.anchor_offset_days = Math.abs(lag);
     } else {
@@ -286,7 +349,9 @@ async function deleteCurrentTask() {
 
 async function addDependency() {
   const depValue = document.getElementById("tf-dep-select").value;
-  const lag = parseInt(document.getElementById("tf-dep-lag").value) || 0;
+  const lagUnit = document.getElementById("tf-dep-lag-unit").value;
+  const lagValue = parseFloat(document.getElementById("tf-dep-lag").value) || 0;
+  const lag = lagUnitValueToDays(lagValue, lagUnit);
   if (!currentTaskId || !depValue) return;
   if (depValue === "jourj") { await applyJourJAnchor(currentTaskId, lag); return; }
   const depId = parseInt(depValue);
@@ -325,11 +390,13 @@ async function applyJourJAnchor(taskId, lag) {
 
 async function saveDependencyLag(taskId, dependencyId) {
   if (dependencyId === "jourj") {
-    const lag = parseInt(document.getElementById("dep-lag-jourj").value) || 0;
+    const input = document.getElementById("dep-lag-jourj");
+    const lag = lagUnitValueToDays(parseFloat(input.value) || 0, input.dataset.lastunit || "day");
     await applyJourJAnchor(taskId, lag);
     return;
   }
-  const lag = parseInt(document.getElementById(`dep-lag-${dependencyId}`).value) || 0;
+  const input = document.getElementById(`dep-lag-${dependencyId}`);
+  const lag = lagUnitValueToDays(parseFloat(input.value) || 0, input.dataset.lastunit || "day");
   const dep = tmTaskById(taskId).dependencies.find(d => d.id === dependencyId);
   const body = JSON.stringify({ depends_on_task_id: dep.depends_on_task_id, lag_days: lag });
   const res = await apiFetch(`/api/tasks/${taskId}/dependencies/${dependencyId}`, { method: "PATCH", body });

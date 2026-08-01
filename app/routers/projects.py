@@ -1,7 +1,9 @@
-from datetime import date
+import json
+import re
+from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Depends, Form, Request, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -9,10 +11,14 @@ from app.templating import templates
 from app.models.project import Project
 from app.models.user import User
 from app.services.auth import require_admin, require_user
-from app.services.duplication import duplicate_project
+from app.services.duplication import duplicate_project, export_project_to_dict, import_project_from_dict
 from app.services.fixtures import load_festival_fixture
 
 router = APIRouter()
+
+
+def _safe_filename_part(name: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]+", "_", name).strip("_") or "projet"
 
 
 @router.get("/projects", response_class=HTMLResponse)
@@ -65,6 +71,51 @@ def duplicate_project_route(
     if source:
         new_project = duplicate_project(db, source, new_name.strip(), new_jour_j_date)
         request.session["current_project_id"] = new_project.id
+    return RedirectResponse(url="/app", status_code=303)
+
+
+@router.get("/projects/{project_id}/export.json")
+def export_project_route(project_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    project = db.get(Project, project_id)
+    if not project:
+        return RedirectResponse(url="/projects", status_code=303)
+    data = export_project_to_dict(project)
+    date_part = datetime.now().strftime("%Y-%m-%d")
+    filename = f"{_safe_filename_part(project.name)}_sauvegarde_{date_part}.json"
+    return JSONResponse(
+        content=data,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/projects/import")
+def import_project_route(
+    request: Request,
+    file: UploadFile,
+    new_name: str = Form(...),
+    new_jour_j_date: date = Form(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    projects = db.query(Project).order_by(Project.created_at).all()
+    current_id = request.session.get("current_project_id")
+    try:
+        raw = file.file.read()
+        data = json.loads(raw)
+        if data.get("format") != "mih-project-export":
+            raise ValueError("Ce fichier ne correspond pas à une sauvegarde de projet reconnue.")
+    except (ValueError, json.JSONDecodeError):
+        return templates.TemplateResponse(
+            "projects.html",
+            {
+                "request": request, "projects": projects, "current_id": current_id, "user": user,
+                "import_error": "Fichier de sauvegarde invalide ou illisible. Un nouveau projet n'a pas été créé.",
+            },
+            status_code=400,
+        )
+
+    new_project = import_project_from_dict(db, data, new_name.strip(), new_jour_j_date)
+    request.session["current_project_id"] = new_project.id
     return RedirectResponse(url="/app", status_code=303)
 
 

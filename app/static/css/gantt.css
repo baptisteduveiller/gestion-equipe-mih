@@ -37,7 +37,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.gantt-sidebar-cell.header { font-weight: 700; z-index: 7; height: 100%; position: relative; }
+.gantt-sidebar-cell.header { font-weight: 700; z-index: 7; height: 100%; }
 .gantt-row-label {
   min-width: 0;
   overflow: hidden;
@@ -81,8 +81,8 @@
   line-height: 1.25;
 }
 .gantt-header-period.two-line .gantt-header-period-line {
-  font-size: 8px;
-  letter-spacing: -0.2px;
+  font-size: 9px;
+  letter-spacing: -0.5px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -149,7 +149,10 @@
   top: 0;
   bottom: 0;
   width: 2px;
-  z-index: 4;
+  /* Doit rester sous la colonne "Catégories / Tâches" (sticky, z-index
+     3/7) pour ne pas traverser son texte pendant le défilement
+     horizontal, tout en restant au-dessus des barres du Gantt. */
+  z-index: 1;
   pointer-events: none;
 }
 .gantt-vline.jourj { background: #f59e0b; }

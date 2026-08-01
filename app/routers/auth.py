@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.templating import templates
 from app.models.user import User
-from app.services.auth import hash_password, require_admin, verify_password
+from app.services.auth import hash_password, require_admin, require_user, verify_password
 
 router = APIRouter()
 
@@ -106,6 +106,83 @@ def add_member(
         db.add(user)
         db.commit()
     return RedirectResponse(url="/members", status_code=303)
+
+
+@router.post("/members/{user_id}/edit")
+def edit_member(
+    user_id: int,
+    name: str = Form(...),
+    email: str = Form(...),
+    new_password: str = Form(""),
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Permet à un administrateur de corriger l'email d'un membre (ex:
+    remplacer une adresse d'exemple par la vraie) et/ou de lui définir un
+    nouveau mot de passe initial, qu'il communique lui-même à la personne
+    concernée. La personne pourra ensuite le changer elle-même (page
+    "Changer mon mot de passe")."""
+    user = db.get(User, user_id)
+    if not user:
+        return RedirectResponse(url="/members", status_code=303)
+
+    email_norm = email.strip().lower()
+    existing = db.query(User).filter(User.email == email_norm, User.id != user_id).first()
+    if existing:
+        return RedirectResponse(url="/members?error=" + _email_taken_error(), status_code=303)
+
+    user.name = name.strip()
+    user.email = email_norm
+    if new_password.strip():
+        user.password_hash = hash_password(new_password.strip())
+    db.commit()
+    return RedirectResponse(url="/members", status_code=303)
+
+
+def _email_taken_error() -> str:
+    from urllib.parse import quote
+    return quote("Cet email est déjà utilisé par un autre compte.")
+
+
+@router.get("/account/password", response_class=HTMLResponse)
+def account_password_page(request: Request, user: User = Depends(require_user), error: str | None = None, success: bool = False):
+    return templates.TemplateResponse(
+        "account_password.html", {"request": request, "user": user, "error": error, "success": success}
+    )
+
+
+@router.post("/account/password")
+def account_password_submit(
+    request: Request,
+    current_password: str = Form(...),
+    new_password: str = Form(...),
+    confirm_password: str = Form(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    if not verify_password(current_password, user.password_hash):
+        return templates.TemplateResponse(
+            "account_password.html",
+            {"request": request, "user": user, "error": "Mot de passe actuel incorrect.", "success": False},
+            status_code=400,
+        )
+    if new_password != confirm_password:
+        return templates.TemplateResponse(
+            "account_password.html",
+            {"request": request, "user": user, "error": "Les deux mots de passe ne correspondent pas.", "success": False},
+            status_code=400,
+        )
+    if len(new_password) < 4:
+        return templates.TemplateResponse(
+            "account_password.html",
+            {"request": request, "user": user, "error": "Le nouveau mot de passe doit faire au moins 4 caractères.", "success": False},
+            status_code=400,
+        )
+    user.password_hash = hash_password(new_password)
+    db.commit()
+    return templates.TemplateResponse(
+        "account_password.html", {"request": request, "user": user, "error": None, "success": True}
+    )
 
 
 @router.post("/members/{user_id}/toggle-admin")

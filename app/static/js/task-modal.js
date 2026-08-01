@@ -18,6 +18,38 @@ function initTaskModal(tasks, categories, reloadFn) {
 
 function tmTaskById(id) { return _tmTasks.find(t => t.id === id); }
 
+// Numérotation "chapitre" (1, 1.1, 1.2, 1.1.1...) des catégories/tâches,
+// dans le même ordre d'affichage que le Gantt (order_index, hiérarchie
+// catégorie > tâche > sous-tâches). Recalculée à chaque rechargement des
+// données puisqu'elle dépend de l'ordre courant.
+function computeTaskNumbering() {
+  const catNumbers = new Map();
+  const taskNumbers = new Map();
+  const childrenByParent = {};
+  for (const t of _tmTasks) {
+    const key = t.parent_task_id || ("cat:" + t.category_id);
+    (childrenByParent[key] = childrenByParent[key] || []).push(t);
+  }
+  for (const key in childrenByParent) childrenByParent[key].sort((a, b) => a.order_index - b.order_index);
+
+  function numberChildren(parentKey, prefix) {
+    const children = childrenByParent[parentKey] || [];
+    children.forEach((t, i) => {
+      const num = `${prefix}.${i + 1}`;
+      taskNumbers.set(t.id, num);
+      numberChildren(t.id, num);
+    });
+  }
+
+  _tmCategories.slice().sort((a, b) => a.order_index - b.order_index).forEach((cat, i) => {
+    const num = String(i + 1);
+    catNumbers.set(cat.id, num);
+    numberChildren("cat:" + cat.id, num);
+  });
+
+  return { catNumbers, taskNumbers };
+}
+
 const DURATION_UNIT_TO_DAYS = { hour: 1 / 24, day: 1, week: 7, month: 30 };
 
 function daysToUnitValue(days, unit) {
@@ -34,7 +66,18 @@ function populateSelects() {
   catSelect.innerHTML = _tmCategories.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
 
   const depSelect = document.getElementById("tf-dep-select");
-  depSelect.innerHTML = _tmTasks.filter(t => t.id !== currentTaskId).map(t => `<option value="${t.id}">${t.name}</option>`).join("");
+  const numbering = computeTaskNumbering();
+  const sortedTasks = _tmTasks.filter(t => t.id !== currentTaskId).slice().sort((a, b) => {
+    const na = numbering.taskNumbers.get(a.id) || "";
+    const nb = numbering.taskNumbers.get(b.id) || "";
+    return na.localeCompare(nb, undefined, { numeric: true });
+  });
+  depSelect.innerHTML = '<option value="">Aucune (dates fixes)</option><option value="jourj">📍 Jour J</option>' +
+    sortedTasks.map(t => {
+      const num = numbering.taskNumbers.get(t.id);
+      return `<option value="${t.id}">${num ? num + " " : ""}${t.name}</option>`;
+    }).join("");
+  document.getElementById("tf-dep-lag").value = 0;
 
   document.getElementById("tf-assign-search").value = "";
   _tmSelectedAssignValue = null;
@@ -57,10 +100,11 @@ function openNewTaskModal(context) {
   document.getElementById("tf-duration-unit").value = "day";
   _lastDurationUnit = "day";
   document.getElementById("tf-milestone").checked = false;
-  document.getElementById("tf-mode-independent").checked = true;
+  document.getElementById("tf-dep-select").value = "";
+  document.getElementById("tf-dep-lag").value = 0;
+  document.getElementById("tf-start-date").disabled = false;
   document.getElementById("tf-start-date").value = window.TODAY_ISO || "";
   document.getElementById("tf-end-date").value = "";
-  document.getElementById("tf-anchor-offset").value = 0;
   document.getElementById("tf-start-time").value = "";
   document.getElementById("tf-end-time").value = "";
   document.getElementById("tf-progress").value = 0;
@@ -72,7 +116,6 @@ function openNewTaskModal(context) {
   document.getElementById("tf-cost-actual").value = "";
   document.getElementById("tf-revenue-estimated").value = "";
   document.getElementById("tf-revenue-actual").value = "";
-  updateTimingFieldsVisibility();
   document.getElementById("task-modal-overlay").classList.remove("hidden");
   _tmSetChatEnabled(false);
 }
@@ -90,10 +133,8 @@ function openTaskModal(taskId) {
   _lastDurationUnit = t.duration_unit || "day";
   document.getElementById("tf-milestone").checked = t.is_milestone;
 
-  if (t.anchor === "before_j") { document.getElementById("tf-mode-before").checked = true; }
-  else if (t.anchor === "after_j") { document.getElementById("tf-mode-after").checked = true; }
-  else { document.getElementById("tf-mode-independent").checked = true; }
-  document.getElementById("tf-anchor-offset").value = t.anchor_offset_days;
+  const hasAnyDependency = !!t.anchor || t.dependencies.length > 0;
+  document.getElementById("tf-start-date").disabled = hasAnyDependency;
   document.getElementById("tf-start-date").value = t.start_date || "";
   document.getElementById("tf-end-date").value = t.end_date || "";
   document.getElementById("tf-start-time").value = t.start_time || "";
@@ -110,15 +151,29 @@ function openTaskModal(taskId) {
     cb.checked = t.responsibles.some(r => r.user_id === parseInt(cb.value));
   });
 
-  document.getElementById("tf-dependencies-list").innerHTML = t.dependencies.map(d => {
+  const numbering = computeTaskNumbering();
+  let depsHtml = "";
+  if (t.anchor) {
+    const jourJLag = t.anchor === "after_j" ? t.anchor_offset_days : -t.anchor_offset_days;
+    depsHtml += `<div class="flex between mt">
+      <span style="flex:2">📍 Jour J</span>
+      <input type="number" value="${jourJLag}" style="flex:1" id="dep-lag-jourj" title="délai en jours (- possible)">
+      <button type="button" class="secondary" onclick="saveDependencyLag(${taskId}, 'jourj')">✓</button>
+      <button type="button" class="secondary" onclick="removeDependency(${taskId}, 'jourj')">✕</button>
+    </div>`;
+  }
+  depsHtml += t.dependencies.map(d => {
     const pred = tmTaskById(d.depends_on_task_id);
+    const num = pred ? numbering.taskNumbers.get(pred.id) : null;
+    const label = pred ? `${num ? num + " " : ""}${pred.name}` : "?";
     return `<div class="flex between mt">
-      <span style="flex:2">${pred ? pred.name : "?"}</span>
+      <span style="flex:2">${label}</span>
       <input type="number" value="${d.lag_days}" style="flex:1" id="dep-lag-${d.id}" title="délai en jours (- possible)">
       <button type="button" class="secondary" onclick="saveDependencyLag(${taskId}, ${d.id})">✓</button>
       <button type="button" class="secondary" onclick="removeDependency(${taskId}, ${d.id})">✕</button>
     </div>`;
-  }).join("") || '<p class="muted">Aucune</p>';
+  }).join("");
+  document.getElementById("tf-dependencies-list").innerHTML = depsHtml || '<p class="muted">Aucune</p>';
 
   document.getElementById("tf-assignments-list").innerHTML = t.assignments.map(a => `
     <div class="flex between mt">
@@ -131,7 +186,6 @@ function openTaskModal(taskId) {
       <button type="button" class="secondary" onclick="removeAssignment(${a.id})">✕</button>
     </div>`).join("") || '<p class="muted">Aucune</p>';
 
-  updateTimingFieldsVisibility();
   document.getElementById("task-modal-overlay").classList.remove("hidden");
   _tmSetChatEnabled(true);
   loadTaskChatMessages(taskId);
@@ -140,18 +194,8 @@ function openTaskModal(taskId) {
 function closeTaskModal() {
   document.getElementById("task-modal-overlay").classList.add("hidden");
 }
-
-function updateTimingFieldsVisibility() {
-  const mode = document.getElementById("tf-mode-before").checked ? "before" :
-    document.getElementById("tf-mode-after").checked ? "after" : "independent";
-  document.getElementById("tf-independent-fields").classList.toggle("hidden", mode !== "independent");
-  document.getElementById("tf-anchor-fields").classList.toggle("hidden", mode === "independent");
-  document.getElementById("tf-anchor-label").textContent = mode === "before"
-    ? "Doit finir X jours avant le jour J" : "Démarre X jours après le jour J";
-}
 let _lastDurationUnit = "day";
 document.addEventListener("change", (e) => {
-  if (e.target.name === "tf-timing-mode") updateTimingFieldsVisibility();
   if (e.target.id === "tf-progress") document.getElementById("tf-progress-val").textContent = e.target.value + "%";
   if (e.target.id === "tf-duration-unit") {
     const durInput = document.getElementById("tf-duration");
@@ -170,9 +214,6 @@ function numOrNull(id) {
 }
 
 async function saveTask() {
-  const mode = document.getElementById("tf-mode-before").checked ? "before_j" :
-    document.getElementById("tf-mode-after").checked ? "after_j" : null;
-
   const responsibleIds = Array.from(document.querySelectorAll(".tf-resp-checkbox:checked")).map(cb => parseInt(cb.value));
 
   const durationUnit = document.getElementById("tf-duration-unit").value;
@@ -184,8 +225,6 @@ async function saveTask() {
     duration_days: unitValueToDays(durationValue, durationUnit),
     duration_unit: durationUnit,
     is_milestone: document.getElementById("tf-milestone").checked,
-    anchor: mode,
-    anchor_offset_days: parseInt(document.getElementById("tf-anchor-offset").value) || 0,
     start_time: document.getElementById("tf-start-time").value || null,
     end_time: document.getElementById("tf-end-time").value || null,
     progress_percent: parseInt(document.getElementById("tf-progress").value),
@@ -196,14 +235,17 @@ async function saveTask() {
     revenue_actual: numOrNull("tf-revenue-actual"),
     responsible_user_ids: responsibleIds,
   };
-  if (mode === null) {
-    payload.start_date = document.getElementById("tf-start-date").value;
-    payload.clear_dates = false;
-  } else {
-    payload.clear_dates = true;
-  }
 
   if (currentTaskId) {
+    // La dépendance (tâche précédente ou Jour J) se gère exclusivement via
+    // la section Dépendances (Ajouter/✓/✕) : on ne touche ici aux dates
+    // que si la tâche est indépendante (aucune dépendance, aucun ancrage).
+    const t = tmTaskById(currentTaskId);
+    const hasAnyDependency = !!t.anchor || t.dependencies.length > 0;
+    if (!hasAnyDependency) {
+      payload.start_date = document.getElementById("tf-start-date").value;
+      payload.clear_dates = false;
+    }
     const res = await apiFetch(`/api/tasks/${currentTaskId}`, { method: "PATCH", body: JSON.stringify(payload) });
     if (res.requires_confirmation) {
       closeTaskModal();
@@ -216,6 +258,18 @@ async function saveTask() {
   } else {
     payload.parent_task_id = creatingTaskContext.parent_task_id;
     if (creatingTaskContext.category_id) payload.category_id = creatingTaskContext.category_id;
+    // À la création, choisir "Jour J" dans le menu des dépendances ancre
+    // directement la tâche (équivalent de l'ancien choix radio avant/après
+    // J). Une vraie tâche précédente ne peut être liée qu'après la
+    // création (cf. section Dépendances), comme avant cette fusion.
+    const depValue = document.getElementById("tf-dep-select").value;
+    if (depValue === "jourj") {
+      const lag = parseInt(document.getElementById("tf-dep-lag").value) || 0;
+      payload.anchor = lag >= 0 ? "after_j" : "before_j";
+      payload.anchor_offset_days = Math.abs(lag);
+    } else {
+      payload.start_date = document.getElementById("tf-start-date").value;
+    }
     await apiFetch("/api/tasks", { method: "POST", body: JSON.stringify(payload) });
   }
   closeTaskModal();
@@ -231,9 +285,11 @@ async function deleteCurrentTask() {
 }
 
 async function addDependency() {
-  const depId = parseInt(document.getElementById("tf-dep-select").value);
+  const depValue = document.getElementById("tf-dep-select").value;
   const lag = parseInt(document.getElementById("tf-dep-lag").value) || 0;
-  if (!currentTaskId || !depId) return;
+  if (!currentTaskId || !depValue) return;
+  if (depValue === "jourj") { await applyJourJAnchor(currentTaskId, lag); return; }
+  const depId = parseInt(depValue);
   const res = await apiFetch(`/api/tasks/${currentTaskId}/dependencies`, { method: "POST", body: JSON.stringify({ depends_on_task_id: depId, lag_days: lag }) });
   if (res.requires_confirmation) {
     closeTaskModal();
@@ -247,7 +303,32 @@ async function addDependency() {
   openTaskModal(currentTaskId);
 }
 
+// "Jour J" choisi comme dépendance : équivaut à un ancrage (anchor +
+// anchor_offset_days), positif = après J, négatif = avant J, cohérent
+// avec la convention lag positif/négatif déjà utilisée pour les
+// dépendances entre tâches.
+async function applyJourJAnchor(taskId, lag) {
+  const anchor = lag >= 0 ? "after_j" : "before_j";
+  const body = JSON.stringify({ anchor, anchor_offset_days: Math.abs(lag), clear_dates: true });
+  const res = await apiFetch(`/api/tasks/${taskId}`, { method: "PATCH", body });
+  if (res.requires_confirmation) {
+    closeTaskModal();
+    showDominoModal(res.diff, async () => {
+      await apiFetch(`/api/tasks/${taskId}?confirm=true`, { method: "PATCH", body });
+      await _tmReload();
+    });
+    return;
+  }
+  await _tmReload();
+  openTaskModal(taskId);
+}
+
 async function saveDependencyLag(taskId, dependencyId) {
+  if (dependencyId === "jourj") {
+    const lag = parseInt(document.getElementById("dep-lag-jourj").value) || 0;
+    await applyJourJAnchor(taskId, lag);
+    return;
+  }
   const lag = parseInt(document.getElementById(`dep-lag-${dependencyId}`).value) || 0;
   const dep = tmTaskById(taskId).dependencies.find(d => d.id === dependencyId);
   const body = JSON.stringify({ depends_on_task_id: dep.depends_on_task_id, lag_days: lag });
@@ -265,6 +346,22 @@ async function saveDependencyLag(taskId, dependencyId) {
 }
 
 async function removeDependency(taskId, dependencyId) {
+  if (dependencyId === "jourj") {
+    const t = tmTaskById(taskId);
+    const body = JSON.stringify({ anchor: null, start_date: t.start_date, clear_dates: false });
+    const res = await apiFetch(`/api/tasks/${taskId}`, { method: "PATCH", body });
+    if (res.requires_confirmation) {
+      closeTaskModal();
+      showDominoModal(res.diff, async () => {
+        await apiFetch(`/api/tasks/${taskId}?confirm=true`, { method: "PATCH", body });
+        await _tmReload();
+      });
+      return;
+    }
+    await _tmReload();
+    openTaskModal(taskId);
+    return;
+  }
   await apiFetch(`/api/tasks/${taskId}/dependencies/${dependencyId}`, { method: "DELETE" });
   await _tmReload();
   openTaskModal(taskId);

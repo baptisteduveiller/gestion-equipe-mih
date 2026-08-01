@@ -12,6 +12,9 @@ function connectChat() {
       const msg = data.message;
       if ((msg.task_id || null) === currentChannelTaskId) {
         appendMessage(msg);
+        markChannelRead(currentChannelTaskId);
+      } else {
+        loadChannels();
       }
       if (msg.mentions && msg.mentions.includes(window.CURRENT_USER_ID)) {
         loadUnreadMentions();
@@ -79,21 +82,50 @@ async function goToMention(mentionId, taskId) {
   loadUnreadMentions();
 }
 
+// ---- Onglets de canaux (Général + un par tâche ayant une conversation),
+// avec indicateur de non-lu par canal ----
+let chatChannels = [];
+
+function channelLabel(c) {
+  return c.task_id ? "📌 " + (c.task_name || "Tâche") : "💬 Général";
+}
+
+function renderChannelTabs() {
+  const bar = document.getElementById("chat-channels-bar");
+  bar.innerHTML = "";
+  for (const c of chatChannels) {
+    const btn = document.createElement("button");
+    btn.className = "secondary chat-channel-btn" + ((c.task_id || null) === currentChannelTaskId ? " active" : "");
+    btn.dataset.taskId = c.task_id || "";
+    btn.innerHTML = escapeHtml(channelLabel(c)) + (c.unread ? '<span class="chat-channel-unread-dot"></span>' : "");
+    btn.addEventListener("click", () => switchChannel(c.task_id, c.task_name));
+    bar.appendChild(btn);
+  }
+}
+
+async function loadChannels() {
+  chatChannels = await apiFetch("/api/chat/channels");
+  if (currentChannelTaskId && !chatChannels.some(c => c.task_id === currentChannelTaskId)) {
+    chatChannels.push({ task_id: currentChannelTaskId, task_name: window.INITIAL_TASK_NAME || "Tâche", last_message_at: null, unread: false });
+  }
+  renderChannelTabs();
+}
+
+async function markChannelRead(taskId) {
+  await apiFetch("/api/chat/channels/read", { method: "POST", body: JSON.stringify({ task_id: taskId }) });
+  const c = chatChannels.find(c => (c.task_id || null) === (taskId || null));
+  if (c) c.unread = false;
+  renderChannelTabs();
+}
+
 function switchChannel(taskId, taskName) {
   currentChannelTaskId = taskId || null;
-  document.querySelectorAll(".chat-channel-btn").forEach(b => b.classList.remove("active"));
-  let btn = document.querySelector(`.chat-channel-btn[data-task-id="${taskId || ""}"]`);
-  if (!btn && taskId) {
-    btn = document.createElement("button");
-    btn.className = "secondary chat-channel-btn active";
-    btn.dataset.taskId = taskId;
-    btn.textContent = "📌 " + taskName;
-    btn.addEventListener("click", () => switchChannel(taskId, taskName));
-    document.querySelector(".flex.wrap.mb").appendChild(btn);
-  } else if (btn) {
-    btn.classList.add("active");
+  if (!chatChannels.some(c => c.task_id === currentChannelTaskId)) {
+    chatChannels.push({ task_id: currentChannelTaskId, task_name: taskName, last_message_at: null, unread: false });
   }
-  loadMessages(taskId);
+  renderChannelTabs();
+  loadMessages(currentChannelTaskId);
+  markChannelRead(currentChannelTaskId);
 }
 
 async function setupPush() {
@@ -125,10 +157,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const pdata = await apiFetch("/api/gantt-data");
   window.CURRENT_PROJECT_ID = pdata.project.id;
   connectChat();
-  document.querySelectorAll(".chat-channel-btn").forEach(btn => {
-    btn.addEventListener("click", () => switchChannel(btn.dataset.taskId ? parseInt(btn.dataset.taskId) : null, btn.dataset.taskName));
-  });
+  await loadChannels();
   loadMessages(currentChannelTaskId);
+  markChannelRead(currentChannelTaskId);
   loadUnreadMentions();
   setupPush();
 

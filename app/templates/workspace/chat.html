@@ -1,12 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Chat{% endblock %}
 {% block content %}
-<div class="flex wrap mb">
-  <button class="secondary chat-channel-btn active" data-task-id="" data-task-name="Chat général">💬 Général</button>
-  {% if initial_task_id %}
-  <button class="secondary chat-channel-btn" data-task-id="{{ initial_task_id }}" data-task-name="{{ initial_task_name }}">📌 {{ initial_task_name }}</button>
-  {% endif %}
-</div>
+<div class="flex wrap mb" id="chat-channels-bar"></div>
 
 <div id="unread-mentions-box" class="card hidden mb" style="border-color:var(--warning)">
   <strong>📬 Mentions non lues</strong>
@@ -26,6 +21,7 @@
 <script>
 window.CURRENT_USER_ID = {{ user.id }};
 window.INITIAL_TASK_ID = {{ initial_task_id or 'null' }};
+window.INITIAL_TASK_NAME = {{ initial_task_name|tojson if initial_task_name else 'null' }};
 window.CURRENT_USERS = [{% for u in users %}{id:{{ u.id }}, name:{{ u.name|tojson }}}{{ ',' if not loop.last }}{% endfor %}];
 </script>
 <script src="/static/js/chat.js?v={{ ASSET_V }}"></script>

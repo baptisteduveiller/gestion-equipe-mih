@@ -211,7 +211,12 @@ def export_meeting_pdf(db: Session = Depends(get_db), user: User = Depends(requi
     styles = getSampleStyleSheet()
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4)
-    elements = [Paragraph(f"Réunion — {project.name}", styles["Title"]), Spacer(1, 0.4 * cm)]
+    export_label = datetime.now().strftime("Exporté le %d/%m/%Y à %Hh%M")
+    elements = [
+        Paragraph(f"Réunion — {project.name}", styles["Title"]),
+        Paragraph(export_label, styles["Normal"]),
+        Spacer(1, 0.4 * cm),
+    ]
 
     def bullet_list(items):
         if not items:

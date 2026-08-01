@@ -1,12 +1,15 @@
 import re
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal, get_db
 from app.templating import templates
-from app.models.chat import ChatMessage, Mention
+from app.models.chat import ChannelRead, ChatMessage, Mention
 from app.models.project import Project
 from app.models.task import Task
 from app.models.user import User
@@ -73,6 +76,63 @@ def get_messages(
     q = db.query(ChatMessage).filter(ChatMessage.project_id == project.id, ChatMessage.task_id == task_id)
     messages = q.order_by(ChatMessage.created_at).all()
     return [serialize_message(m) for m in messages]
+
+
+@router.get("/api/chat/channels")
+def list_channels(db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    """Liste des canaux existants (Général + un par tâche ayant déjà une
+    conversation), avec un indicateur de non-lu par canal pour l'utilisateur
+    connecté (nouveaux messages depuis sa dernière consultation)."""
+    activity = (
+        db.query(ChatMessage.task_id, func.max(ChatMessage.created_at).label("last_at"))
+        .filter(ChatMessage.project_id == project.id)
+        .group_by(ChatMessage.task_id)
+        .all()
+    )
+    reads = {
+        r.task_id: r.last_read_at
+        for r in db.query(ChannelRead).filter(ChannelRead.user_id == user.id, ChannelRead.project_id == project.id).all()
+    }
+
+    channels = []
+    has_general = False
+    for task_id, last_at in activity:
+        if task_id is None:
+            has_general = True
+        task = db.get(Task, task_id) if task_id else None
+        last_read = reads.get(task_id)
+        channels.append({
+            "task_id": task_id,
+            "task_name": task.name if task else None,
+            "last_message_at": last_at.isoformat(),
+            "unread": last_read is None or last_read < last_at,
+        })
+    if not has_general:
+        channels.insert(0, {"task_id": None, "task_name": None, "last_message_at": None, "unread": False})
+
+    general = next(c for c in channels if c["task_id"] is None)
+    task_channels = sorted((c for c in channels if c["task_id"] is not None), key=lambda c: c["last_message_at"], reverse=True)
+    return [general] + task_channels
+
+
+class ChannelReadPayload(BaseModel):
+    task_id: int | None = None
+
+
+@router.post("/api/chat/channels/read")
+def mark_channel_read(payload: ChannelReadPayload, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    existing = (
+        db.query(ChannelRead)
+        .filter(ChannelRead.user_id == user.id, ChannelRead.project_id == project.id, ChannelRead.task_id == payload.task_id)
+        .first()
+    )
+    now = datetime.now(timezone.utc)
+    if existing:
+        existing.last_read_at = now
+    else:
+        db.add(ChannelRead(user_id=user.id, project_id=project.id, task_id=payload.task_id, last_read_at=now))
+    db.commit()
+    return {"ok": True}
 
 
 @router.get("/api/chat/unread-mentions")

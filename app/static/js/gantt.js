@@ -22,11 +22,14 @@ function isoDate(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).pa
 function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 function daysBetween(a, b) { return Math.round((startOfDay(b) - startOfDay(a)) / 86400000); }
 
+let taskNumbering = { catNumbers: new Map(), taskNumbers: new Map() };
+
 async function loadGanttData() {
   ganttData = await apiFetch("/api/gantt-data");
   window.TODAY_ISO = ganttData.today;
   window.CURRENT_PROJECT_ID = ganttData.project.id;
   initTaskModal(ganttData.tasks, ganttData.categories, loadGanttData);
+  taskNumbering = computeTaskNumbering();
   render();
 }
 
@@ -181,7 +184,9 @@ function renderHeader(range, width) {
     while (cur < range.end) {
       const next = addDays(cur, 1);
       const x = dateToX(cur, range);
-      timeline.appendChild(periodDiv(x, pxPerDay(), cur.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }), false));
+      const weekday = cur.toLocaleDateString("fr-FR", { weekday: "long" });
+      const dayMonth = cur.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+      timeline.appendChild(periodDivTwoLine(x, pxPerDay(), weekday, dayMonth));
       cur = next;
     }
   } else if (zoom === "hour") {
@@ -231,6 +236,25 @@ function periodDiv(x, w, label, sub) {
   return d;
 }
 
+// Échelle "Jour" : colonne sur deux lignes (jour de semaine complet en
+// haut, numéro + mois en bas) pour rester lisible sans troncature, sans
+// élargir la largeur de colonne (pxPerDay() inchangé).
+function periodDivTwoLine(x, w, line1, line2) {
+  const d = document.createElement("div");
+  d.className = "gantt-header-period two-line";
+  d.style.left = x + "px";
+  d.style.width = w + "px";
+  const l1 = document.createElement("div");
+  l1.className = "gantt-header-period-line";
+  l1.textContent = line1;
+  const l2 = document.createElement("div");
+  l2.className = "gantt-header-period-line";
+  l2.textContent = line2;
+  d.appendChild(l1);
+  d.appendChild(l2);
+  return d;
+}
+
 function isoWeek(d) {
   const target = new Date(d.valueOf());
   const dayNr = (d.getDay() + 6) % 7;
@@ -274,7 +298,8 @@ function renderRows(rows, range, width) {
       sidebar.appendChild(toggle);
       const label = document.createElement("span");
       label.className = "gantt-row-label";
-      label.textContent = row.item.name;
+      const catNum = taskNumbering.catNumbers.get(row.item.id);
+      label.textContent = (catNum ? catNum + ". " : "") + row.item.name;
       label.title = row.item.name;
       sidebar.appendChild(label);
       const addBtn = document.createElement("span");
@@ -294,7 +319,8 @@ function renderRows(rows, range, width) {
       sidebar.appendChild(toggle);
       const label = document.createElement("span");
       label.className = "gantt-row-label";
-      label.textContent = t.name;
+      const taskNum = taskNumbering.taskNumbers.get(t.id);
+      label.textContent = (taskNum ? taskNum + " " : "") + t.name;
       label.title = t.name;
       label.style.cursor = "pointer";
       label.onclick = () => openTaskModal(t.id);
@@ -408,6 +434,13 @@ function renderArrows(rows, range, width) {
   const totalHeight = rows.length * ROW_HEIGHT + 4;
   svg.setAttribute("width", SIDEBAR_WIDTH + width);
   svg.setAttribute("height", totalHeight);
+  // Le SVG est positionné en absolute top:0 dans .gantt-inner, qui inclut
+  // l'en-tête (dates) au-dessus de .gantt-rows : sans ce décalage, les
+  // coordonnées Y calculées par ligne (index * ROW_HEIGHT) démarraient au
+  // sommet de l'en-tête au lieu du sommet des lignes, décalant toutes les
+  // flèches vers le haut d'environ une ligne (bug d'ancrage rapporté).
+  const headerHeight = document.getElementById("gantt-header-row").offsetHeight;
+  svg.style.top = headerHeight + "px";
   svg.innerHTML = '<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><polygon points="0 0, 7 3, 0 6" fill="#475569"/></marker></defs>';
 
   const rowIndexByTaskId = {};

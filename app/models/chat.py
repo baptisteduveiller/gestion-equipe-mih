@@ -41,3 +41,19 @@ class Mention(Base):
 
     message = relationship("ChatMessage", back_populates="mentions")
     mentioned_user = relationship("User")
+
+
+class ChannelRead(Base):
+    """Dernière consultation d'un canal de chat (général ou par tâche) par
+    un utilisateur : permet d'afficher un indicateur de messages non lus
+    par onglet, tant que de nouveaux messages sont arrivés depuis."""
+
+    __tablename__ = "channel_reads"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), nullable=False)
+    task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"), nullable=True)  # NULL = général
+    last_read_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc)
+    )

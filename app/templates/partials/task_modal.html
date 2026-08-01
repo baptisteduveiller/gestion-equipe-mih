@@ -29,21 +29,16 @@
 
     <label class="flex" style="margin-top:12px"><input type="checkbox" id="tf-milestone" style="width:auto"> Jalon (événement ponctuel, sans durée)</label>
 
-    <div class="section-title">Positionnement dans le temps</div>
-    <div class="flex wrap">
-      <label class="flex"><input type="radio" name="tf-timing-mode" id="tf-mode-independent" style="width:auto"> Dates fixes (indépendante)</label>
-      <label class="flex"><input type="radio" name="tf-timing-mode" id="tf-mode-before" style="width:auto"> Avant le jour J</label>
-      <label class="flex"><input type="radio" name="tf-timing-mode" id="tf-mode-after" style="width:auto"> Après le jour J</label>
-    </div>
-    <div id="tf-independent-fields" class="two-col mt hidden">
+    <div class="section-title">Dates</div>
+    <div class="two-col">
       <div><label>Date de début</label><input type="date" id="tf-start-date"></div>
       <div><label>Date de fin</label><input type="date" id="tf-end-date" readonly></div>
     </div>
-    <div id="tf-anchor-fields" class="mt hidden">
-      <label id="tf-anchor-label">Doit finir X jours avant le jour J</label>
-      <input type="number" id="tf-anchor-offset" min="0">
-    </div>
-    <p class="muted" id="tf-computed-dates" style="font-size:12px"></p>
+    <p class="muted" id="tf-computed-dates" style="font-size:12px">
+      Sans dépendance : dates saisies manuellement ci-dessus. Avec une
+      dépendance (vers une tâche ou vers « Jour J », section ci-dessous) :
+      dates calculées automatiquement, les champs se grisent.
+    </p>
 
     <div class="two-col">
       <div><label>Heure de début (optionnel)</label><input type="time" id="tf-start-time"></div>
@@ -62,11 +57,12 @@
       <option value="done">Terminé</option>
     </select>
 
-    <div class="section-title">Dépendances (démarre après la fin de...)</div>
+    <div class="section-title">Dépendances (démarre après la fin de... ou après/avant le Jour J)</div>
     <p class="muted" style="font-size:12px;margin-top:-4px">
       Délai en jours : <strong>positif</strong> = attend X jours après la fin
-      de la tâche précédente (lag) ; <strong>négatif</strong> = peut démarrer
-      X jours avant que la précédente soit terminée, chevauchement (lead).
+      de la tâche précédente / après le Jour J (lag) ; <strong>négatif</strong> =
+      peut démarrer X jours avant que la précédente soit terminée / avant le
+      Jour J, chevauchement (lead).
     </p>
     <div id="tf-dependencies-list"></div>
     <div class="flex mt">

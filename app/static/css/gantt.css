@@ -71,6 +71,29 @@
   white-space: nowrap;
 }
 .gantt-header-period.sub { top: 20px; height: 18px; font-size: 10px; }
+.gantt-header-period.two-line {
+  height: 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding-left: 0;
+  line-height: 1.25;
+}
+.gantt-header-period.two-line .gantt-header-period-line {
+  font-size: 8px;
+  letter-spacing: -0.2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  text-align: center;
+}
+.gantt-header-period.two-line .gantt-header-period-line:first-child {
+  font-weight: 600;
+  color: var(--text);
+  text-transform: capitalize;
+}
 .gantt-rows { position: relative; }
 .gantt-row { display: flex; height: 34px; }
 .gantt-row:nth-child(even) .gantt-row-timeline { background: #fafbfc; }

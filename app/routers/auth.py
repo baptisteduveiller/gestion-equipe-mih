@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.config import OPEN_REGISTRATION
 from app.database import get_db
 from app.templating import templates
 from app.models.user import User
@@ -82,8 +83,14 @@ def login_submit(
     return RedirectResponse(url=next or "/app", status_code=303)
 
 
+def _registration_closed(db: Session) -> bool:
+    return not OPEN_REGISTRATION and db.query(User).count() > 0
+
+
 @router.get("/register", response_class=HTMLResponse)
-def register_page(request: Request):
+def register_page(request: Request, db: Session = Depends(get_db)):
+    if _registration_closed(db):
+        return RedirectResponse(url="/login", status_code=303)
     return templates.TemplateResponse("register.html", {"request": request, "error": None})
 
 
@@ -95,6 +102,8 @@ def register_submit(
     password: str = Form(...),
     db: Session = Depends(get_db),
 ):
+    if _registration_closed(db):
+        return RedirectResponse(url="/login", status_code=303)
     email_norm = email.strip().lower()
     if db.query(User).filter(User.email == email_norm).first():
         return templates.TemplateResponse(

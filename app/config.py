@@ -25,6 +25,12 @@ else:
 #   "reunion"  : onglet Réunion (ordre du jour, compte-rendu, export PDF)
 HIDDEN_TABS = {"finances", "reunion"}
 
+# Inscription libre (/register) : désactivée. Les comptes sont créés par un
+# administrateur (page Membres), qui transmet un lien de connexion à usage
+# unique. Exception : tant qu'aucun compte n'existe, la première inscription
+# reste possible (elle devient administrateur).
+OPEN_REGISTRATION = False
+
 # Organisateurs à préencoder au premier démarrage
 INITIAL_ORGANIZERS = [
     {"name": "François", "email": "francois@example.com"},

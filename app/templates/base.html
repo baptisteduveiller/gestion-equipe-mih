@@ -23,8 +23,8 @@
     <a href="/suivi" class="{{ 'active' if active_tab=='suivi' }}">Suivi</a>
     <a href="/ressources" class="{{ 'active' if active_tab=='ressources' }}">Ressources</a>
     <a href="/chat" class="{{ 'active' if active_tab=='chat' }}">Chat</a>
-    <a href="/finances" class="{{ 'active' if active_tab=='finances' }}">Finances</a>
-    <a href="/reunion" class="{{ 'active' if active_tab=='reunion' }}">Réunion</a>
+    {% if 'finances' not in HIDDEN_TABS %}<a href="/finances" class="{{ 'active' if active_tab=='finances' }}">Finances</a>{% endif %}
+    {% if 'reunion' not in HIDDEN_TABS %}<a href="/reunion" class="{{ 'active' if active_tab=='reunion' }}">Réunion</a>{% endif %}
     <a href="/journal" class="{{ 'active' if active_tab=='journal' }}">Journal</a>
     <a href="/projects">Projets</a>
     <a href="/members">Membres</a>
@@ -38,8 +38,8 @@
   <a href="/suivi" class="{{ 'active' if active_tab=='suivi' }}">Suivi</a>
   <a href="/ressources" class="{{ 'active' if active_tab=='ressources' }}">Ressources</a>
   <a href="/chat" class="{{ 'active' if active_tab=='chat' }}">Chat</a>
-  <a href="/finances" class="{{ 'active' if active_tab=='finances' }}">Finances</a>
-  <a href="/reunion" class="{{ 'active' if active_tab=='reunion' }}">Réunion</a>
+  {% if 'finances' not in HIDDEN_TABS %}<a href="/finances" class="{{ 'active' if active_tab=='finances' }}">Finances</a>{% endif %}
+  {% if 'reunion' not in HIDDEN_TABS %}<a href="/reunion" class="{{ 'active' if active_tab=='reunion' }}">Réunion</a>{% endif %}
   <a href="/journal" class="{{ 'active' if active_tab=='journal' }}">Journal</a>
   <a href="/projects">Projets</a>
   <a href="/members">Membres</a>

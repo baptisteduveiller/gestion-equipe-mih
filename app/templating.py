@@ -14,7 +14,8 @@ import time
 
 from fastapi.templating import Jinja2Templates
 
-from app.config import BASE_DIR
+from app.config import BASE_DIR, HIDDEN_TABS
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 templates.env.globals["ASSET_V"] = str(int(time.time()))
+templates.env.globals["HIDDEN_TABS"] = HIDDEN_TABS

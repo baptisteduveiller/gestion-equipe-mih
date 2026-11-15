@@ -1,10 +1,11 @@
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.config import HIDDEN_TABS
 from app.database import get_db
 from app.templating import templates
 from app.models.activity_log import ActivityLogEntry
@@ -69,6 +70,8 @@ def meeting_page(
     user: User = Depends(require_user),
     project: Project = Depends(get_current_project),
 ):
+    if "reunion" in HIDDEN_TABS:
+        return RedirectResponse(url="/app", status_code=303)
     return templates.TemplateResponse(
         "workspace/reunion.html",
         {"request": request, "user": user, "current_project": project, "active_tab": "reunion"},
@@ -198,6 +201,8 @@ def close_meeting(db: Session = Depends(get_db), user: User = Depends(require_us
 
 @router.get("/reunion/export.pdf")
 def export_meeting_pdf(db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    if "reunion" in HIDDEN_TABS:
+        return RedirectResponse(url="/app", status_code=303)
     import io
     from fastapi.responses import StreamingResponse
     from reportlab.lib.pagesizes import A4

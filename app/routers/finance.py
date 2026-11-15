@@ -2,10 +2,11 @@ from collections import defaultdict
 from datetime import date
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.config import HIDDEN_TABS
 from app.database import get_db
 from app.templating import templates
 from app.models.finance import RevenueForecast
@@ -32,6 +33,8 @@ def finances_page(
     user: User = Depends(require_user),
     project: Project = Depends(get_current_project),
 ):
+    if "finances" in HIDDEN_TABS:
+        return RedirectResponse(url="/app", status_code=303)
     return templates.TemplateResponse(
         "workspace/finances.html",
         {"request": request, "user": user, "current_project": project, "active_tab": "finances"},
@@ -142,6 +145,8 @@ def delete_forecast(forecast_id: int, db: Session = Depends(get_db), user: User 
 
 @router.get("/finances/export.xlsx")
 def export_finances_xlsx(db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    if "finances" in HIDDEN_TABS:
+        return RedirectResponse(url="/app", status_code=303)
     import io
     from fastapi.responses import StreamingResponse
     from openpyxl import Workbook
@@ -182,6 +187,8 @@ def export_finances_xlsx(db: Session = Depends(get_db), user: User = Depends(req
 
 @router.get("/finances/export.pdf")
 def export_finances_pdf(db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    if "finances" in HIDDEN_TABS:
+        return RedirectResponse(url="/app", status_code=303)
     import io
     from fastapi.responses import StreamingResponse
     from reportlab.lib import colors

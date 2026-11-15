@@ -89,12 +89,15 @@
       <div id="tf-assign-suggestions" class="card hidden" style="position:absolute;top:38px;left:0;right:90px;z-index:20;padding:4px;max-height:220px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.15)"></div>
     </div>
 
+    {# Masqué (pas supprimé) quand "finances" est dans HIDDEN_TABS : les champs restent dans la page pour que les valeurs déjà saisies soient conservées à l'enregistrement. #}
+    <div class="{{ 'hidden' if 'finances' in HIDDEN_TABS }}">
     <div class="section-title">Champs financiers (optionnels)</div>
     <div class="two-col">
       <div><label>Coût estimé</label><input type="number" step="0.01" id="tf-cost-estimated"></div>
       <div><label>Coût réel</label><input type="number" step="0.01" id="tf-cost-actual"></div>
       <div><label>Revenu estimé</label><input type="number" step="0.01" id="tf-revenue-estimated"></div>
       <div><label>Revenu réel</label><input type="number" step="0.01" id="tf-revenue-actual"></div>
+    </div>
     </div>
 
     <div class="section-title flex between">

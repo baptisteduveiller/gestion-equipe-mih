@@ -18,6 +18,13 @@ else:
     SECRET_KEY = secrets.token_hex(32)
     _SECRET_FILE.write_text(SECRET_KEY)
 
+# Fonctions masquées dans l'interface (décision de Baptiste, 15/11/2026).
+# Rien n'est supprimé : les données restent en base et le code reste en place.
+# Pour réafficher une fonction, la retirer de cet ensemble.
+#   "finances" : onglet Finances + champs coût/revenu de la fiche de tâche
+#   "reunion"  : onglet Réunion (ordre du jour, compte-rendu, export PDF)
+HIDDEN_TABS = {"finances", "reunion"}
+
 # Organisateurs à préencoder au premier démarrage
 INITIAL_ORGANIZERS = [
     {"name": "François", "email": "francois@example.com"},

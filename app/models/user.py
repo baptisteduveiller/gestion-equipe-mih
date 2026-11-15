@@ -20,6 +20,11 @@ class User(Base):
     # d'autres administrateurs restants (filet de sécurité supplémentaire
     # suite à un incident réel de perte totale d'accès admin).
     is_protected: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Lien d'activation / de réinitialisation à usage unique, généré par un
+    # administrateur : la personne choisit elle-même son mot de passe, que
+    # personne d'autre ne connaît. Seul le hash du jeton est stocké.
+    reset_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reset_token_expires: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)
     )

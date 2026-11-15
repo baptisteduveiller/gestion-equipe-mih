@@ -3,6 +3,28 @@
 {% block content %}
 <h2>Membres de l'équipe</h2>
 {% if error %}<p style="color:var(--danger)">{{ error }}</p>{% endif %}
+{% if invite_path %}
+<div class="card mb" style="border-color:var(--success)">
+  <strong>Lien de connexion pour {{ invite_user.name }}</strong>
+  <p class="muted" style="font-size:13px;margin:6px 0">
+    Transmets-lui ce lien (message, SMS…). Il lui permet de choisir lui-même son
+    mot de passe, que tu ne connaîtras pas. Valable {{ link_hours }} h, utilisable une seule fois.
+    Ce lien n'est affiché qu'ici, maintenant : en générer un nouveau remplace celui-ci.
+  </p>
+  <div class="flex">
+    <input type="text" id="invite-link" readonly data-path="{{ invite_path }}">
+    <button type="button" class="secondary" onclick="copyInviteLink()">Copier</button>
+  </div>
+</div>
+<script>
+const inviteInput = document.getElementById("invite-link");
+inviteInput.value = window.location.origin + inviteInput.dataset.path;
+function copyInviteLink() {
+  inviteInput.select();
+  navigator.clipboard.writeText(inviteInput.value).then(() => showToast("Lien copié."), () => document.execCommand("copy"));
+}
+</script>
+{% endif %}
 <table class="card">
   <thead><tr><th>Nom</th><th>Email</th><th>Admin</th><th></th></tr></thead>
   <tbody>
@@ -13,6 +35,9 @@
       <td>{{ '✅' if u.is_admin else '' }}</td>
       <td class="flex">
         <button type="button" class="secondary" onclick="document.getElementById('edit-{{ u.id }}').classList.toggle('hidden')">Modifier</button>
+        <form method="post" action="/members/{{ u.id }}/reset-link">
+          <button type="submit" class="secondary" title="Génère un lien à envoyer à la personne pour qu'elle choisisse (ou re-choisisse, en cas d'oubli) son mot de passe">Lien de connexion</button>
+        </form>
         {% if u.is_protected %}
           <span class="muted" style="font-size:12px">Compte protégé</span>
         {% else %}
@@ -35,8 +60,7 @@
             <input type="text" name="name" value="{{ u.name }}" required>
             <label>Email</label>
             <input type="email" name="email" value="{{ u.email }}" required>
-            <label>Nouveau mot de passe initial (laisser vide pour ne pas changer)</label>
-            <input type="text" name="new_password" placeholder="laisser vide = inchangé">
+            <p class="muted" style="font-size:12px">Le mot de passe ne se gère pas ici : utilise « Lien de connexion » pour que la personne le choisisse elle-même.</p>
             <button type="submit" style="margin-top:12px">Enregistrer</button>
           </form>
         </div>
@@ -53,10 +77,9 @@
     <input type="text" name="name" required>
     <label>Email</label>
     <input type="email" name="email" required>
-    <label>Mot de passe initial</label>
-    <input type="text" name="password" required>
+    <p class="muted" style="font-size:12px">Un lien de connexion sera généré : la personne choisira elle-même son mot de passe.</p>
     <label class="flex" style="margin-top:12px"><input type="checkbox" name="is_admin" value="true" style="width:auto"> Administrateur</label>
-    <button type="submit" style="margin-top:12px">Ajouter</button>
+    <button type="submit" style="margin-top:12px">Ajouter et générer le lien</button>
   </form>
 </div>
 {% endblock %}

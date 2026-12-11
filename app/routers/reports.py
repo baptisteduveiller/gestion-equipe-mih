@@ -6,7 +6,7 @@ import logging
 import secrets
 import time
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal, get_db
 from app.models.project import Project
 from app.models.report import Report
+from app.models.task import TaskAssignment
 from app.models.user import User
 from app.routers.volunteer_space import _page
 from app.services.auth import require_member, require_user, require_volunteer
@@ -43,6 +44,21 @@ def _detect_image(data: bytes) -> tuple[str, str] | None:
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return ".webp", "image/webp"
     return None
+
+
+def _report_project_id(db: Session, user: User) -> int | None:
+    """Édition du festival concernée : celle de la prochaine tâche du bénévole
+    (ou de sa dernière tâche), sinon le projet le plus récent."""
+    tasks = [a.task for a in db.query(TaskAssignment).filter(TaskAssignment.volunteer_id == user.volunteer_id).all()]
+    today = date.today()
+    def end(t): return t.end_date or t.start_date or date.min
+    upcoming = [t for t in tasks if end(t) >= today]
+    if upcoming:
+        return min(upcoming, key=lambda t: t.start_date or date.max).project_id
+    if tasks:
+        return max(tasks, key=end).project_id
+    latest = db.query(Project).order_by(Project.created_at.desc()).first()
+    return latest.id if latest else None
 
 
 def _utcnow() -> datetime:
@@ -126,7 +142,7 @@ async def report_submit(
         return RedirectResponse("/v/signaler?error=empty", status_code=303)
 
     _hits[user.id].append(now)
-    report = Report(user_id=user.id, description=description or None, photo_file=photo_name)
+    report = Report(user_id=user.id, project_id=_report_project_id(db, user), description=description or None, photo_file=photo_name)
     db.add(report)
     db.commit()
     background.add_task(_notify_organizers, report.id)
@@ -152,14 +168,14 @@ def _serialize(r: Report) -> dict:
 
 
 @router.get("/api/reports")
-def list_reports(db: Session = Depends(get_db), user: User = Depends(require_user)):
-    rows = db.query(Report).order_by(Report.created_at.desc()).all()
+def list_reports(db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    rows = db.query(Report).filter(Report.project_id == project.id).order_by(Report.created_at.desc()).all()
     return [_serialize(r) for r in rows]
 
 
 @router.get("/api/reports/count")
-def count_reports(db: Session = Depends(get_db), user: User = Depends(require_user)):
-    return {"new": db.query(Report).filter(Report.status == "new").count()}
+def count_reports(db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    return {"new": db.query(Report).filter(Report.project_id == project.id, Report.status == "new").count()}
 
 
 class StatusPayload(BaseModel):

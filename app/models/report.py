@@ -14,6 +14,9 @@ class Report(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    # Édition du festival (projet) à laquelle appartient le signalement : il
+    # reste consultable dans l'ancien projet, sans se mélanger à l'année suivante.
+    project_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     photo_file: Mapped[str | None] = mapped_column(String(100), nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="new")  # new / seen / done

@@ -1,13 +1,13 @@
+import re
 import shutil
 import sqlite3
 import tempfile
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import FileResponse, HTMLResponse
-
-import re
 
 from app.config import DATABASE_PATH
 from app.templating import templates
@@ -15,8 +15,20 @@ from app.models.project import Project
 from app.models.user import User
 from app.services.auth import require_user
 from app.services.current_project import get_current_project
+from app.services.report_files import UPLOAD_DIR
 
 router = APIRouter()
+
+README = """Sauvegarde de l'application de gestion Made in Hautrage
+
+Contenu :
+- app.db : la base de données complète (tous les projets/éditions, tâches,
+  bénévoles, messages, signalements, etc.).
+- uploads/reports/ : les photos des signalements des bénévoles.
+
+Pour restaurer : arrêter l'application, remplacer data/app.db par app.db, et
+copier le dossier uploads/ dans data/ (data/uploads/reports/).
+"""
 
 
 def _safe_filename_part(name: str) -> str:
@@ -31,24 +43,32 @@ def backup_page(request: Request, user: User = Depends(require_user), project: P
 
 
 @router.get("/backup/download")
-def download_backup(user: User = Depends(require_user), project: Project = Depends(get_current_project)):
-    tmp_dir = Path(tempfile.gettempdir())
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    backup_path = tmp_dir / f"sauvegarde_{timestamp}.db"
+def download_backup(background: BackgroundTasks, user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    work_dir = Path(tempfile.mkdtemp(prefix="mih_backup_"))
+    db_copy = work_dir / "app.db"
 
     # Utilise l'API de backup SQLite pour obtenir une copie cohérente même
     # si l'application écrit dans la base au même moment.
     source = sqlite3.connect(str(DATABASE_PATH))
-    dest = sqlite3.connect(str(backup_path))
+    dest = sqlite3.connect(str(db_copy))
     with dest:
         source.backup(dest)
     source.close()
     dest.close()
 
+    zip_path = work_dir / "sauvegarde.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.write(db_copy, "app.db")
+        if UPLOAD_DIR.is_dir():
+            for photo in sorted(UPLOAD_DIR.iterdir()):
+                if photo.is_file():
+                    archive.write(photo, f"uploads/reports/{photo.name}")
+        archive.writestr("LISEZ-MOI.txt", README)
+
+    background.add_task(shutil.rmtree, work_dir, ignore_errors=True)  # nettoyage après l'envoi
     date_part = datetime.now().strftime("%Y-%m-%d")
-    filename = f"{_safe_filename_part(project.name)}_sauvegarde_{date_part}.db"
     return FileResponse(
-        str(backup_path),
-        media_type="application/octet-stream",
-        filename=filename,
+        str(zip_path),
+        media_type="application/zip",
+        filename=f"{_safe_filename_part(project.name)}_sauvegarde_{date_part}.zip",
     )

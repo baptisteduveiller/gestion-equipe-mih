@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.templating import templates
 from app.models.project import Project
+from app.models.report import Report
+from app.services.report_files import delete_report_files
 from app.models.user import User
 from app.services.auth import require_admin, require_user
 from app.services.duplication import duplicate_project, export_project_to_dict, import_project_from_dict
@@ -143,6 +145,10 @@ def delete_project(
         )
     if request.session.get("current_project_id") == project.id:
         request.session.pop("current_project_id", None)
+    project_reports = db.query(Report).filter(Report.project_id == project.id).all()
+    delete_report_files(project_reports)
+    for r in project_reports:
+        db.delete(r)
     db.delete(project)
     db.commit()
     return RedirectResponse(url="/projects", status_code=303)

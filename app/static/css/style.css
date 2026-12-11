@@ -241,3 +241,32 @@ table th { color: var(--text-muted); font-weight: 700; font-size: 12px; }
 }
 
 .nav-badge { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+
+/* Boutons discrets : actions rares, sans fond, texte gris (cf. « peu de boutons visibles ») */
+button.link, .btn.link { background: transparent; color: var(--text-muted); padding: 4px 8px; font-weight: 500; font-size: 13px; border-radius: 8px; }
+button.link:hover, .btn.link:hover { background: var(--mih-pink-soft); color: var(--mih-pink-dark); }
+button.link.danger, .btn.link.danger { color: var(--danger); }
+button.link.danger:hover { background: #fee2e2; color: #b91c1c; }
+
+.more-menu { position: relative; }
+.more-menu > summary { list-style: none; cursor: pointer; padding: 6px 12px; border-radius: 999px; color: var(--text-muted); font-size: 13px; font-weight: 600; user-select: none; }
+.more-menu > summary::-webkit-details-marker { display: none; }
+.more-menu > summary:hover, .more-menu[open] > summary { background: var(--mih-pink-soft); color: var(--mih-pink-dark); }
+.more-menu .more-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; min-width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(42, 26, 18, 0.15); padding: 6px; display: flex; flex-direction: column; }
+.more-menu .more-list a, .more-menu .more-list button { display: block; text-align: left; background: transparent; color: var(--text); font-weight: 500; font-size: 14px; padding: 9px 12px; border-radius: 8px; width: 100%; }
+.more-menu .more-list a:hover, .more-menu .more-list button:hover { background: var(--mih-pink-soft); color: var(--mih-pink-dark); }
+
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.page-head h2 { margin: 0; font-size: 24px; }
+.page-head .actions { display: flex; align-items: center; gap: 8px; }
+
+.alert-card { border: 2px solid var(--primary); }
+.alert-card h3 { margin: 0; font-size: 17px; }
+.application-row { padding: 12px 0; border-top: 1px solid var(--border); }
+.application-row:first-of-type { border-top: none; }
+.application-row .name { font-size: 15px; font-weight: 700; }
+.application-row .actions { display: flex; gap: 8px; margin-top: 10px; }
+
+.tile { cursor: pointer; transition: box-shadow 0.15s, transform 0.15s; }
+.tile:hover { box-shadow: 0 6px 18px rgba(42, 26, 18, 0.12); transform: translateY(-1px); }
+.tile .tile-name { font-size: 15px; font-weight: 700; }

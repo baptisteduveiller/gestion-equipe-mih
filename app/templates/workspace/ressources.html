@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Bénévoles{% endblock %}
 {% block content %}
-<div id="applications-section" class="card mb hidden" style="border-color:var(--primary)">
+<div id="applications-section" class="card alert-card mb hidden">
   <div class="flex between wrap">
-    <h3 style="margin:0">🙋 Nouvelles candidatures bénévoles <span id="applications-count" class="muted"></span></h3>
+    <h3 id="applications-title">Nouvelles candidatures</h3>
+    <span class="muted" style="font-size:12px">reçues depuis le site</span>
   </div>
-  <p class="muted" style="font-size:12px;margin:4px 0 8px">Reçues depuis le formulaire « Devenir bénévole » du site. « Accepter » crée la fiche bénévole ; « Refuser » ne supprime rien.</p>
   <div id="applications-list"></div>
   <details id="applications-history" class="mt hidden">
     <summary class="muted" style="font-size:13px;cursor:pointer">Candidatures traitées</summary>
@@ -13,12 +13,17 @@
   </details>
 </div>
 
-<div class="flex between wrap mb">
-  <h2 style="margin:0">Bénévoles</h2>
-  <div class="flex">
-    <a href="/ressources/rapport/par-benevole" target="_blank" class="btn secondary">🖨️ Rapport par bénévole</a>
-    <a href="/ressources/rapport/par-tache" target="_blank" class="btn secondary">🖨️ Rapport par tâche</a>
-    <button onclick="openNewVolunteerModal()">+ Bénévole</button>
+<div class="page-head">
+  <h2>Bénévoles</h2>
+  <div class="actions">
+    <details class="more-menu">
+      <summary>⋯ Plus</summary>
+      <div class="more-list">
+        <a href="/ressources/rapport/par-benevole" target="_blank">🖨️ Rapport par bénévole</a>
+        <a href="/ressources/rapport/par-tache" target="_blank">🖨️ Rapport par tâche</a>
+      </div>
+    </details>
+    <button onclick="openNewVolunteerModal()">➕ Ajouter un bénévole</button>
   </div>
 </div>
 
@@ -29,7 +34,7 @@
 
 <div class="flex wrap mb" style="align-items:center">
   <input type="text" id="volunteer-search" placeholder="🔍 Rechercher un bénévole..." style="max-width:280px">
-  <button type="button" class="secondary" id="volunteer-sort-btn" data-sort="asc">Trier A→Z</button>
+  <button type="button" class="link" id="volunteer-sort-btn" data-sort="asc">Trier A→Z</button>
 </div>
 
 <div id="volunteers-list" class="grid" style="grid-template-columns: repeat(auto-fill, minmax(280px, 1fr))"></div>
@@ -38,7 +43,7 @@
   <div class="modal">
     <div class="flex between">
       <h3 id="volunteer-modal-title">Bénévole</h3>
-      <button class="secondary" onclick="closeVolunteerModal()">✕</button>
+      <button class="link" onclick="closeVolunteerModal()" aria-label="Fermer">✕</button>
     </div>
     <label>Nom</label>
     <input type="text" id="vf-name">
@@ -62,12 +67,12 @@
 
     <div class="section-title flex between">
       <span>Tâches assignées (ce projet)</span>
-      <button type="button" class="secondary" onclick="emailDraftMulti()">✉️ Email groupé (sélection)</button>
+      <button type="button" class="link" onclick="emailDraftMulti()">✉️ Email groupé (sélection)</button>
     </div>
     <div id="vf-tasks"></div>
 
     <div class="flex between mt" style="margin-top:20px">
-      <button type="button" class="danger" onclick="deleteCurrentVolunteer()">Supprimer</button>
+      <button type="button" class="link danger" onclick="deleteCurrentVolunteer()">🗑️ Supprimer ce bénévole</button>
       <button type="button" onclick="saveVolunteer()">Enregistrer</button>
     </div>
   </div>
@@ -77,7 +82,7 @@
   <div class="modal">
     <div class="flex between">
       <h3>Aperçu de l'email</h3>
-      <button class="secondary" onclick="closeEmailPreview()">✕</button>
+      <button class="link" onclick="closeEmailPreview()" aria-label="Fermer">✕</button>
     </div>
     <label>À</label>
     <input type="text" id="ep-to">

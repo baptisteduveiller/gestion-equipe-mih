@@ -1,3 +1,8 @@
+// Les textes (noms, compétences…) peuvent venir du formulaire public : toujours les échapper.
+function escRes(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
 let volunteers_data = [];
 let currentVolunteerId = null;
 let volunteerSearchTerm = "";
@@ -24,7 +29,7 @@ async function loadConflicts() {
   if (res.conflicts.length === 0) { banner.classList.add("hidden"); return; }
   banner.classList.remove("hidden");
   document.getElementById("conflicts-list").innerHTML = res.conflicts.map(c => `
-    <div>⚠️ <strong>${c.person}</strong> est assigné(e) à "${c.task1.name}" et "${c.task2.name}" en même temps.</div>
+    <div>⚠️ <strong>${escRes(c.person)}</strong> est assigné(e) à "${escRes(c.task1.name)}" et "${escRes(c.task2.name)}" en même temps.</div>
   `).join("");
 }
 
@@ -33,14 +38,14 @@ function renderVolunteers() {
   let list = volunteers_data.filter(v => v.name.toLowerCase().includes(volunteerSearchTerm.toLowerCase()));
   list = list.slice().sort((a, b) => volunteerSortDir === "asc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name));
   container.innerHTML = list.map(v => `
-    <div class="card" style="cursor:pointer" onclick="openVolunteerModal(${v.id})">
+    <div class="card tile" onclick="openVolunteerModal(${v.id})">
       <div class="flex between">
-        <strong>${v.name}</strong>
+        <div class="tile-name">${escRes(v.name)}</div>
         <span class="muted" style="font-size:12px">${v.total_hours}h cumulées</span>
       </div>
-      <div class="muted" style="font-size:13px">${v.phone || ""} ${v.email ? "· " + v.email : ""}</div>
-      ${v.skills ? `<div style="font-size:13px;margin-top:6px">🛠️ ${v.skills}</div>` : ""}
-      ${v.unavailabilities.length ? `<div style="font-size:12px;margin-top:6px" class="muted">Indisponible : ${v.unavailabilities.map(u => u.start_date + " → " + u.end_date).join(", ")}</div>` : ""}
+      <div class="muted" style="font-size:13px">${escRes(v.phone || "")} ${v.email ? "· " + escRes(v.email) : ""}</div>
+      ${v.skills ? `<div style="font-size:13px;margin-top:6px">🛠️ ${escRes(v.skills)}</div>` : ""}
+      ${v.unavailabilities.length ? `<div style="font-size:12px;margin-top:6px" class="muted">Indisponible : ${escRes(v.unavailabilities.map(u => u.start_date + " → " + u.end_date).join(", "))}</div>` : ""}
     </div>
   `).join("") || `<p class="muted">${volunteers_data.length ? "Aucun bénévole ne correspond à la recherche." : "Aucun bénévole enregistré."}</p>`;
 }
@@ -68,17 +73,17 @@ async function openVolunteerModal(id) {
   document.getElementById("vf-skills").value = v.skills || "";
   document.getElementById("vf-notes").value = v.notes || "";
   document.getElementById("vf-unavailabilities").innerHTML = v.unavailabilities.map(u => `
-    <div class="flex between"><span>${u.start_date} → ${u.end_date} ${u.reason ? "(" + u.reason + ")" : ""}</span>
-    <button type="button" class="secondary" onclick="removeUnavailability(${u.id})">✕</button></div>
+    <div class="flex between"><span>${escRes(u.start_date)} → ${escRes(u.end_date)} ${u.reason ? "(" + escRes(u.reason) + ")" : ""}</span>
+    <button type="button" class="link" onclick="removeUnavailability(${u.id})" aria-label="Retirer">✕</button></div>
   `).join("") || '<p class="muted">Aucune</p>';
 
   const tasks = await apiFetch(`/api/volunteers/${id}/tasks`);
   document.getElementById("vf-tasks").innerHTML = tasks.map(t => `
     <div class="flex between" style="padding:4px 0">
       <label class="flex" style="flex:1"><input type="checkbox" class="vf-task-checkbox" value="${t.task_id}" style="width:auto">
-        ${t.task_name} ${t.start_date ? "(" + t.start_date + (t.start_time ? " " + t.start_time.slice(0, 5) : "") + (t.end_time ? "-" + t.end_time.slice(0, 5) : "") + ")" : ""}
+        ${escRes(t.task_name)} ${t.start_date ? "(" + escRes(t.start_date + (t.start_time ? " " + t.start_time.slice(0, 5) : "") + (t.end_time ? "-" + t.end_time.slice(0, 5) : "")) + ")" : ""}
       </label>
-      <button type="button" class="secondary" onclick="emailDraft(${id}, ${t.task_id})">✉️ Email dispo</button>
+      <button type="button" class="link" onclick="emailDraft(${id}, ${t.task_id})">✉️ Email dispo</button>
     </div>
   `).join("") || '<p class="muted">Aucune tâche assignée sur ce projet</p>';
 

@@ -12,6 +12,8 @@ class Project(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     jour_j_date: Mapped[date] = mapped_column(Date, nullable=False)
+    # Dossier de l'édition dans le Drive (voir app/services/drive.py)
+    drive_folder_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)
     )

@@ -164,6 +164,26 @@ function openNewTaskModal(context) {
   document.getElementById("tf-revenue-actual").value = "";
   document.getElementById("task-modal-overlay").classList.remove("hidden");
   _tmSetChatEnabled(false);
+  document.getElementById("tf-drive-section").classList.add("hidden");
+}
+
+// Documents du dossier Drive de la tâche (section masquée si le Drive n'est pas branché)
+async function loadTaskDrive(taskId) {
+  const section = document.getElementById("tf-drive-section");
+  section.classList.add("hidden");
+  let d;
+  try { d = await apiFetch(`/api/tasks/${taskId}/drive`); } catch (e) { return; }
+  if (taskId !== currentTaskId || !d.enabled) return;
+  section.classList.remove("hidden");
+  const box = document.getElementById("tf-drive-files");
+  const link = document.getElementById("tf-drive-open");
+  if (d.error) { link.classList.add("hidden"); box.textContent = d.error; return; }
+  link.classList.remove("hidden");
+  link.href = d.folder_url;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  box.innerHTML = d.files.length
+    ? d.files.map(f => `<div>${f.is_folder ? "📁" : "📄"} <a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a></div>`).join("")
+    : "Le dossier est prêt et encore vide. Les documents déposés dans le Drive apparaîtront ici.";
 }
 
 function openTaskModal(taskId) {
@@ -242,6 +262,7 @@ function openTaskModal(taskId) {
   document.getElementById("task-modal-overlay").classList.remove("hidden");
   _tmSetChatEnabled(true);
   loadTaskChatMessages(taskId);
+  loadTaskDrive(taskId);
 }
 
 function closeTaskModal() {

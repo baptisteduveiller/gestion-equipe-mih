@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -10,6 +10,7 @@ from app.models.user import User
 from app.schemas import AssignmentCreate, AssignmentUpdate, CategoryCreate, CategoryUpdate, DependencyCreate, TaskCreate, TaskUpdate
 from app.services.activity_log import log_activity
 from app.services.auth import require_user
+from app.services import drive
 from app.services.current_project import get_current_project
 from app.services.scheduler import compute_schedule
 from app.services.serialize import serialize_category, serialize_task
@@ -121,23 +122,26 @@ def gantt_data(db: Session = Depends(get_db), user: User = Depends(require_user)
 
 
 @router.post("/categories")
-def create_category(payload: CategoryCreate, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+def create_category(payload: CategoryCreate, background: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
     max_order = max([c.order_index for c in project.categories], default=-1)
     cat = Category(project_id=project.id, name=payload.name, order_index=max_order + 1)
     db.add(cat)
     db.commit()
     db.refresh(cat)
+    background.add_task(drive.sync_category_bg, cat.id)
     return serialize_category(cat)
 
 
 @router.patch("/categories/{category_id}")
-def update_category(category_id: int, payload: CategoryUpdate, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+def update_category(category_id: int, payload: CategoryUpdate, background: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
     cat = db.get(Category, category_id)
     if not cat or cat.project_id != project.id:
         raise HTTPException(404)
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(cat, field, value)
     db.commit()
+    if "name" in payload.model_fields_set and cat.drive_folder_id:
+        background.add_task(drive.sync_category_bg, cat.id)
     return serialize_category(cat)
 
 
@@ -152,7 +156,7 @@ def delete_category(category_id: int, db: Session = Depends(get_db), user: User 
 
 
 @router.post("/tasks")
-def create_task(payload: TaskCreate, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+def create_task(payload: TaskCreate, background: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
     anchor = AnchorType(payload.anchor) if payload.anchor else None
     if not anchor and not payload.parent_task_id and not payload.start_date:
         # Tâche indépendante sans dépendance : date de début requise
@@ -190,6 +194,7 @@ def create_task(payload: TaskCreate, db: Session = Depends(get_db), user: User =
     from app.services.scheduler import apply_schedule
     apply_schedule(db, project.id)
     db.refresh(task)
+    background.add_task(drive.sync_task_bg, task.id)
     return serialize_task(task)
 
 
@@ -205,6 +210,7 @@ def get_task(task_id: int, db: Session = Depends(get_db), user: User = Depends(r
 def update_task(
     task_id: int,
     payload: TaskUpdate,
+    background: BackgroundTasks,
     confirm: bool = Query(False),
     db: Session = Depends(get_db),
     user: User = Depends(require_user),
@@ -262,6 +268,8 @@ def update_task(
         db.commit()
 
     db.refresh(task)
+    if task.drive_folder_id and {"name", "category_id", "parent_task_id"} & set(data.keys()):
+        background.add_task(drive.sync_task_bg, task.id)
     return {"requires_confirmation": False, "task": serialize_task(task)}
 
 

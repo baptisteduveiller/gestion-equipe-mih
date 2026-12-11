@@ -44,6 +44,7 @@ class Category(Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     order_index: Mapped[int] = mapped_column(Integer, default=0)
     collapsed: Mapped[bool] = mapped_column(Boolean, default=False)
+    drive_folder_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     project = relationship("Project", back_populates="categories")
     tasks = relationship(
@@ -101,6 +102,9 @@ class Task(Base):
 
     # Rappel de disponibilité : délai en jours avant la tâche pour relancer
     availability_reminder_days: Mapped[int] = mapped_column(Integer, default=3)
+
+    # Dossier de la tâche dans le Drive (voir app/services/drive.py)
+    drive_folder_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)

@@ -4,6 +4,7 @@ let mCategories = [];
 let mToday = "";
 let mScope = "mine";
 let mOpenId = null;
+let mDriveOn = false;
 
 const M_STEPS = [
   { value: 0, label: "Pas commencé" },
@@ -44,6 +45,7 @@ function mCard(t) {
     <div class="m-steps" role="group" aria-label="Où j'en suis">
       <div class="v-muted" style="margin-bottom:6px">Où en es-tu ?</div>
       ${M_STEPS.map(s => `<button type="button" class="m-step${s.value === t.progress_percent ? " active" : ""}${s.value === 100 ? " m-step--done" : ""}" data-id="${t.id}" data-value="${s.value}">${s.label}</button>`).join("")}
+      ${mDriveOn ? `<button type="button" class="v-link-btn m-drive" data-id="${t.id}" style="margin-right:14px;margin-top:8px">📁 Documents</button>` : ""}
       <a class="v-link-btn" href="/suivi#task-${t.id}" style="display:inline-block;margin-top:8px">Voir la fiche complète →</a>
     </div>` : ""}
   </div>`;
@@ -99,7 +101,8 @@ async function mSetProgress(id, value) {
     await apiFetch(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ progress_percent: value, status }) });
     showToast(value === 100 ? "Bravo, une de plus de terminée !" : "Merci, c'est noté !");
     mOpenId = null;
-    await mLoad();
+    await apiFetch("/api/drive/status").then(d => { mDriveOn = !!d.enabled; mRender(); }).catch(() => {});
+mLoad();
   } catch (e) {
     showToast("Ça n'a pas pris. Réessaie dans un instant.");
   }
@@ -112,10 +115,20 @@ document.addEventListener("click", (e) => {
     document.querySelectorAll(".v-seg-btn").forEach(b => b.classList.toggle("active", b === seg));
     mOpenId = null; mRender(); return;
   }
+  const drv = e.target.closest(".m-drive");
+  if (drv) {
+    drv.textContent = "📁 Un instant…";
+    apiFetch(`/api/tasks/${drv.dataset.id}/drive`).then(d => {
+      if (d.folder_url) location.href = d.folder_url;
+      else { drv.textContent = "📁 Documents"; showToast(d.error || "Le Drive n'est pas disponible."); }
+    }).catch(() => { drv.textContent = "📁 Documents"; showToast("Le Drive ne répond pas pour le moment."); });
+    return;
+  }
   const step = e.target.closest(".m-step");
   if (step) { mSetProgress(parseInt(step.dataset.id), parseInt(step.dataset.value)); return; }
   const head = e.target.closest(".m-task-head");
   if (head) { const id = parseInt(head.dataset.id); mOpenId = mOpenId === id ? null : id; mRender(); }
 });
 
+apiFetch("/api/drive/status").then(d => { mDriveOn = !!d.enabled; mRender(); }).catch(() => {});
 mLoad();

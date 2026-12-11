@@ -90,6 +90,7 @@ from app.routers import (  # noqa: E402
     volunteer_space as volunteer_space_router,
     reports as reports_router,
     volunteer_profile as volunteer_profile_router,
+    drive as drive_router,
     organizer_mobile as organizer_mobile_router,
 )
 
@@ -110,6 +111,7 @@ app.include_router(volunteer_space_router.router)
 app.include_router(reports_router.router)
 app.include_router(volunteer_profile_router.router)
 app.include_router(organizer_mobile_router.router)
+app.include_router(drive_router.router)
 
 
 @app.get("/")

@@ -34,6 +34,7 @@
       <div class="more-list">
         <button type="button" id="export-image-btn" onclick="this.closest('details').removeAttribute('open')">🖼️ Exporter en image</button>
         <button type="button" id="export-pdf-btn" onclick="this.closest('details').removeAttribute('open')">📄 Exporter en PDF</button>
+        <button type="button" id="drive-sync-btn" class="hidden" onclick="syncDrive(this)">📁 Créer les dossiers dans le Drive</button>
       </div>
     </details>
     <button id="add-category-btn">➕ Ajouter une catégorie</button>
@@ -84,6 +85,21 @@ window.CURRENT_USERS = [{% for u in users %}{id:{{ u.id }}, name:{{ u.name|tojso
 window.CURRENT_VOLUNTEERS = [{% for v in volunteers %}{id:{{ v.id }}, name:{{ v.name|tojson }}}{{ ',' if not loop.last }}{% endfor %}];
 </script>
 <script src="/static/js/task-modal.js?v={{ ASSET_V }}"></script>
+<script>
+// Dossiers du Drive : le bouton n'apparaît que si le Drive est branché.
+apiFetch("/api/drive/status").then(d => { if (d.enabled) document.getElementById("drive-sync-btn").classList.remove("hidden"); }).catch(() => {});
+async function syncDrive(btn) {
+  btn.closest("details").removeAttribute("open");
+  try { await apiFetch("/api/drive/sync", { method: "POST" }); } catch (e) { showToast(e.message); return; }
+  showToast("📁 Les dossiers se créent dans le Drive, ça prend un petit moment…");
+  const timer = setInterval(async () => {
+    const d = await apiFetch("/api/drive/status").catch(() => null);
+    if (!d) return;
+    if (d.sync.state === "done") { clearInterval(timer); showToast("📁 Les dossiers sont prêts dans le Drive !"); }
+    else if (d.sync.state === "error") { clearInterval(timer); showToast("Le Drive n'a pas pu tout créer. Réessaie dans un instant."); }
+  }, 3000);
+}
+</script>
 <script src="/static/js/gantt.js?v={{ ASSET_V }}"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>

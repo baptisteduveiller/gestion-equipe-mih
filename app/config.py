@@ -61,6 +61,17 @@ if extra:
 # (accès, correction, suppression). Par défaut : l'adresse d'envoi des mails.
 PRIVACY_CONTACT_EMAIL = os.environ.get("PRIVACY_CONTACT_EMAIL", "").strip() or SMTP_USER
 
+# Google Drive : les dossiers du planning (catégories > tâches > sous-tâches)
+# sont créés dans le Drive du festival. Les identifiants ne sont JAMAIS dans le
+# code : ils se saisissent dans les variables d'environnement de Render. Sans
+# elles, la fonction est simplement inactive. Voir tools/drive_authorize.py.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+GOOGLE_REFRESH_TOKEN = os.environ.get("GOOGLE_REFRESH_TOKEN", "").strip()
+# Dossier du Drive qui contiendra un dossier par édition (identifiant visible
+# dans l'adresse du dossier). Vide = à la racine du Drive.
+DRIVE_ROOT_FOLDER_ID = os.environ.get("DRIVE_ROOT_FOLDER_ID", "").strip()
+
 # Organisateurs à préencoder au premier démarrage
 INITIAL_ORGANIZERS = [
     {"name": "François", "email": "francois@example.com"},

@@ -34,11 +34,11 @@ function connectChat() {
 function appendMessage(msg) {
   const container = document.getElementById("chat-messages");
   const div = document.createElement("div");
-  div.style.marginBottom = "10px";
   const isMe = msg.user_id === window.CURRENT_USER_ID;
+  div.className = "chat-msg" + (isMe ? " chat-msg--me" : "");
   const time = new Date(msg.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   div.innerHTML = `
-    <div style="font-size:12px;color:var(--text-muted)">${isMe ? "Vous" : escapeHtml(msg.author_name)} · ${time}</div>
+    <small>${isMe ? "Vous" : escapeHtml(msg.author_name)} · ${time}</small>
     <div>${linkifyMentions(escapeHtml(msg.content))}</div>
   `;
   container.appendChild(div);
@@ -52,7 +52,7 @@ function escapeHtml(s) {
 }
 
 function linkifyMentions(text) {
-  return text.replace(/@([A-Za-zÀ-ÿ]+)/g, '<strong style="color:var(--primary)">@$1</strong>');
+  return text.replace(/@([A-Za-zÀ-ÿ]+)/g, '<strong class="mention">@$1</strong>');
 }
 
 async function loadMessages(taskId) {
@@ -69,7 +69,7 @@ async function loadUnreadMentions() {
   if (mentions.length === 0) { box.classList.add("hidden"); return; }
   box.classList.remove("hidden");
   document.getElementById("unread-mentions-list").innerHTML = mentions.map(m => `
-    <div class="flex between" style="padding:4px 0">
+    <div class="flex between mention-row">
       <span>${escapeHtml(m.author_name)}${m.task_name ? " dans " + escapeHtml(m.task_name) : " (général)"} : ${escapeHtml(m.content.slice(0, 80))}</span>
       <button type="button" class="secondary" onclick="goToMention(${m.mention_id}, ${m.task_id || "null"})">Voir</button>
     </div>
@@ -95,7 +95,7 @@ function renderChannelTabs() {
   bar.innerHTML = "";
   for (const c of chatChannels) {
     const btn = document.createElement("button");
-    btn.className = "secondary chat-channel-btn" + ((c.task_id || null) === currentChannelTaskId ? " active" : "");
+    btn.className = "chat-channel-btn" + ((c.task_id || null) === currentChannelTaskId ? " active" : "");
     btn.dataset.taskId = c.task_id || "";
     btn.innerHTML = escapeHtml(channelLabel(c)) + (c.unread ? '<span class="chat-channel-unread-dot"></span>' : "");
     btn.addEventListener("click", () => switchChannel(c.task_id, c.task_name));

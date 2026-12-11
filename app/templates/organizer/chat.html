@@ -1,0 +1,44 @@
+{% extends "volunteer/base.html" %}
+{% block title %}Chat · Made in Hautrage{% endblock %}
+{% block header %}
+<header class="v-header v-header--compact">
+  <a class="v-back" href="/m">← Accueil</a>
+  <h1>Le chat de l'équipe</h1>
+</header>
+{% endblock %}
+{% block content %}
+<div id="mc-mentions" class="v-card hidden" style="border:2px solid var(--mih-pink)"></div>
+<div class="mc-channels" id="mc-channels" role="tablist" aria-label="Conversations"></div>
+<div class="v-card mc-card">
+  <div class="v-chat mc-messages" id="mc-messages" aria-live="polite"></div>
+</div>
+<div class="mc-spacer"></div>
+<div class="mc-bar">
+  <div class="mc-people hidden" id="mc-people"></div>
+  <form class="v-chat-form" id="mc-form" autocomplete="off">
+    <button type="button" class="mc-at" id="mc-at" aria-label="Mentionner quelqu'un">@</button>
+    <input type="text" id="mc-input" placeholder="Écris un message" maxlength="2000" aria-label="Ton message">
+    <button type="submit" class="v-btn v-btn--primary">Envoyer</button>
+  </form>
+</div>
+{% endblock %}
+{% block nav %}
+<nav class="v-nav" aria-label="Navigation">
+  <div class="v-nav-inner">
+    <a href="/m"><span class="v-ico" aria-hidden="true">🏠</span>Accueil</a>
+    <a href="/m/taches"><span class="v-ico" aria-hidden="true">✅</span>Tâches</a>
+    <a href="/m/chat" class="active"><span class="v-ico" aria-hidden="true">💬</span>Chat</a>
+    <a href="/m/signalements"><span class="v-ico" aria-hidden="true">📸</span>Signalements</a>
+  </div>
+</nav>
+{% endblock %}
+{% block scripts %}
+<script>
+window.CURRENT_USER_ID = {{ user.id }};
+window.CURRENT_PROJECT_ID = {{ project.id }};
+window.INITIAL_TASK_ID = {{ initial_task_id or 'null' }};
+window.INITIAL_TASK_NAME = {{ initial_task_name|tojson if initial_task_name else 'null' }};
+window.CURRENT_USERS = [{% for u in users %}{id:{{ u.id }}, name:{{ u.name|tojson }}}{{ ',' if not loop.last }}{% endfor %}];
+</script>
+<script src="/static/js/organizer-chat.js?v={{ ASSET_V }}"></script>
+{% endblock %}

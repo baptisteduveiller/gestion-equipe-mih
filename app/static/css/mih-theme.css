@@ -137,3 +137,21 @@ a.v-card { display: block; text-decoration: none; color: inherit; }
 .m-done { text-align: center; font-weight: 700; margin-top: 14px; }
 
 .r-new { border: 2px solid var(--mih-pink); }
+
+/* Chat organisateurs (téléphone) */
+.mc-channels { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; margin-bottom: 4px; -webkit-overflow-scrolling: touch; }
+.mc-chip { position: relative; flex: 0 0 auto; min-height: 44px; padding: 0 16px; border: 2px solid var(--mih-line); border-radius: var(--mih-radius-pill); background: #fff; font: inherit; font-size: 16px; font-weight: 700; color: var(--mih-ink); white-space: nowrap; cursor: pointer; }
+.mc-chip.active { background: var(--mih-pink); border-color: var(--mih-pink); color: #fff; }
+.mc-dot { position: absolute; top: 6px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--mih-orange); }
+.mc-messages { max-height: calc(100dvh - 480px); min-height: 160px; }
+.mc-card { padding: 10px 12px; }
+.mc-spacer { height: 76px; }
+.mc-bar { position: fixed; left: 0; right: 0; bottom: calc(66px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; padding: 8px 14px 10px; background: var(--mih-cream); z-index: 9; }
+.mc-bar .v-chat-form { margin-top: 0; }
+.mc-at { flex: 0 0 auto; width: var(--mih-tap); min-width: var(--mih-tap) !important; height: var(--mih-tap); border: 2px solid var(--mih-line); border-radius: 50%; background: #fff; font: inherit; font-size: 20px; font-weight: 700; color: var(--mih-pink-dark); cursor: pointer; padding: 0; }
+.mc-people { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mc-person { min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--mih-radius-pill); background: var(--mih-pink-soft); color: var(--mih-pink-dark); font: inherit; font-weight: 700; cursor: pointer; }
+
+.hidden { display: none !important; }
+.mc-channels { scrollbar-width: none; }
+.mc-channels::-webkit-scrollbar { display: none; }

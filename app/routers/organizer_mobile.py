@@ -14,6 +14,7 @@ from app.database import get_db
 from app.models.chat import ChatMessage, Mention
 from app.models.project import Project
 from app.models.report import Report
+from app.models.task import Task
 from app.models.user import User
 from app.models.volunteer import VolunteerApplication
 from app.services.auth import require_user
@@ -90,4 +91,24 @@ def organizer_reports(request: Request, user: User = Depends(require_user), proj
     """Messages et photos des bénévoles, version téléphone."""
     return templates.TemplateResponse("organizer/reports.html", {
         "request": request, "user": user, "project": project, "active": "reports",
+    })
+
+
+@router.get("/m/chat", response_class=HTMLResponse)
+def organizer_chat(
+    request: Request,
+    task_id: int | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+    project: Project = Depends(get_current_project),
+):
+    """Chat de l'équipe sur téléphone (canal Général + un canal par tâche)."""
+    task = db.get(Task, task_id) if task_id else None
+    valid = bool(task and task.project_id == project.id)
+    users = db.query(User).filter(User.role != "volunteer").order_by(User.name).all()
+    return templates.TemplateResponse("organizer/chat.html", {
+        "request": request, "user": user, "project": project, "active": "chat",
+        "initial_task_id": task.id if valid else None,
+        "initial_task_name": task.name if valid else None,
+        "users": users,
     })

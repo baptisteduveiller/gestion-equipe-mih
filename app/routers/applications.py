@@ -18,7 +18,9 @@ from app.database import get_db
 from app.models.user import User
 from app.models.volunteer import Volunteer, VolunteerApplication
 from app.services.auth import require_user
-from app.services.mailer import MailError, mail_enabled, send_application_ack, send_application_alert
+from app.services.mailer import (
+    MailError, mail_enabled, send_application_accepted, send_application_ack, send_application_alert,
+)
 
 router = APIRouter()
 log = logging.getLogger("applications")
@@ -81,6 +83,14 @@ def _notify(applicant_name: str, applicant_email: str, organizer_emails: list[st
             send_application_alert(addr, applicant_name)
         except MailError:
             log.warning("Alerte organisateur non envoyée")
+
+
+def _notify_accepted(name: str, email: str) -> None:
+    """Mail de bienvenue au candidat accepté (un échec ne bloque jamais l'acceptation)."""
+    try:
+        send_application_accepted(email, name)
+    except MailError:
+        log.warning("Mail d'acceptation non envoyé")
 
 
 @router.post("/api/public/volunteer-applications")
@@ -148,7 +158,10 @@ def list_applications(db: Session = Depends(get_db), user: User = Depends(requir
 
 
 @router.post("/api/volunteer-applications/{application_id}/accept")
-def accept_application(application_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
+def accept_application(
+    application_id: int, background: BackgroundTasks,
+    db: Session = Depends(get_db), user: User = Depends(require_user),
+):
     a = db.get(VolunteerApplication, application_id)
     if not a or a.status != "new":
         raise HTTPException(404, "Candidature introuvable ou déjà traitée.")
@@ -162,6 +175,8 @@ def accept_application(application_id: int, db: Session = Depends(get_db), user:
     a.processed_at = _utcnow()
     a.volunteer_id = volunteer.id
     db.commit()
+    if mail_enabled():
+        background.add_task(_notify_accepted, a.name, a.email)
     return _serialize(a)
 
 

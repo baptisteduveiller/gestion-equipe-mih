@@ -42,6 +42,8 @@ SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
 SMTP_USER = os.environ.get("SMTP_USER", "").strip()
 SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "").replace(" ", "")
 MAIL_FROM_NAME = os.environ.get("MAIL_FROM_NAME", "Made in Hautrage – Organisation")
+# Adresse publique de l'application, utilisée pour les liens placés dans les e-mails.
+APP_URL = os.environ.get("APP_URL", "https://gestion-equipe.onrender.com").strip().rstrip("/")
 # Développement local uniquement : affiche le code dans la console au lieu
 # de l'envoyer (ne JAMAIS activer en production).
 MAIL_CONSOLE = os.environ.get("MAIL_CONSOLE") == "1"

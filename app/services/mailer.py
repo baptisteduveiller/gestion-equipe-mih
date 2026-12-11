@@ -6,7 +6,7 @@ from html import escape as html_escape
 from email.message import EmailMessage
 from email.utils import formataddr
 
-from app.config import MAIL_CONSOLE, MAIL_FROM_NAME, SMTP_HOST, SMTP_PASSWORD, SMTP_PORT, SMTP_USER
+from app.config import APP_URL, MAIL_CONSOLE, MAIL_FROM_NAME, SMTP_HOST, SMTP_PASSWORD, SMTP_PORT, SMTP_USER
 
 log = logging.getLogger("mailer")
 
@@ -19,7 +19,7 @@ def mail_enabled() -> bool:
     return MAIL_CONSOLE or bool(SMTP_USER and SMTP_PASSWORD)
 
 
-def send_mail(to: str, subject: str, text: str, html: str | None = None) -> None:
+def send_mail(to: str, subject: str, text: str, html: str | None = None, reply_to: str | None = None) -> None:
     if MAIL_CONSOLE:
         print(f"[MAIL_CONSOLE] À : {to}\nObjet : {subject}\n{text}\n", flush=True)
         return
@@ -30,6 +30,8 @@ def send_mail(to: str, subject: str, text: str, html: str | None = None) -> None
     msg["Subject"] = subject
     msg["From"] = formataddr((MAIL_FROM_NAME, SMTP_USER))
     msg["To"] = to
+    if reply_to:
+        msg["Reply-To"] = reply_to
     msg.set_content(text)
     if html:
         msg.add_alternative(html, subtype="html")
@@ -76,6 +78,39 @@ def send_application_ack(to: str, name: str) -> None:
         "<p>L'équipe d'organisation de Made in Hautrage</p>"
     )
     send_mail(to, subject, text, html)
+
+
+def send_application_accepted(to: str, name: str) -> None:
+    """Envoyé au candidat quand sa demande est acceptée : explique comment
+    ouvrir l'espace bénévole (première connexion avec son adresse e-mail)."""
+    link = f"{APP_URL}/forgot-password"
+    subject = "Bienvenue dans l'équipe ! – Made in Hautrage"
+    text = (
+        f"Bonjour {name},\n\n"
+        "Bonne nouvelle : ta demande est acceptée, bienvenue dans l'équipe de bénévoles de Made in Hautrage !\n\n"
+        "Tu as désormais accès à ton espace bénévole. Pour l'ouvrir la première fois :\n"
+        f"1. Va sur cette page : {link}\n"
+        "2. Encode l'adresse e-mail à laquelle tu lis ce message.\n"
+        "3. Tu reçois un code par e-mail : saisis-le, puis choisis ton mot de passe.\n\n"
+        "Ensuite, tu retrouves ton espace quand tu veux, directement depuis ton téléphone. "
+        "Tu y verras les tâches où l'équipe a besoin de toi et les autres bénévoles qui y participent.\n\n"
+        "Si quelque chose ne marche pas, réponds simplement à ce message.\n\n"
+        "À très vite,\nL'équipe d'organisation de Made in Hautrage\n"
+    )
+    n = html_escape(name)
+    html = (
+        f"<p>Bonjour {n},</p>"
+        "<p>Bonne nouvelle : ta demande est acceptée, <strong>bienvenue dans l'équipe de bénévoles</strong> de Made in Hautrage !</p>"
+        "<p>Tu as désormais accès à ton espace bénévole. Pour l'ouvrir la première fois :</p>"
+        f"<ol><li>Va sur <a href=\"{link}\">cette page</a>.</li>"
+        "<li>Encode l'adresse e-mail à laquelle tu lis ce message.</li>"
+        "<li>Tu reçois un code par e-mail : saisis-le, puis choisis ton mot de passe.</li></ol>"
+        "<p>Ensuite, tu retrouves ton espace quand tu veux, directement depuis ton téléphone. "
+        "Tu y verras les tâches où l'équipe a besoin de toi et les autres bénévoles qui y participent.</p>"
+        "<p>Si quelque chose ne marche pas, réponds simplement à ce message.</p>"
+        "<p>À très vite,<br>L'équipe d'organisation de Made in Hautrage</p>"
+    )
+    send_mail(to, subject, text, html, reply_to=SMTP_USER)
 
 
 def send_application_alert(to: str, applicant_name: str) -> None:

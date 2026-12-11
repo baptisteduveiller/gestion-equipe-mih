@@ -96,7 +96,7 @@ async function syncDrive(btn) {
     const d = await apiFetch("/api/drive/status").catch(() => null);
     if (!d) return;
     if (d.sync.state === "done") { clearInterval(timer); showToast("📁 Les dossiers sont prêts dans le Drive !"); }
-    else if (d.sync.state === "error") { clearInterval(timer); showToast("Le Drive n'a pas pu tout créer. Réessaie dans un instant."); }
+    else if (d.sync.state === "error") { clearInterval(timer); showToast("Le Drive n'a pas pu tout créer. " + (d.sync.error || "Réessaie dans un instant.")); }
   }, 3000);
 }
 </script>

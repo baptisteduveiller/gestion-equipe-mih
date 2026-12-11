@@ -73,15 +73,31 @@ def _access_token(backup: bool = False) -> str:
     return _tokens[refresh]["value"]
 
 
+def _error_reason(r) -> str:
+    try:
+        err = r.json().get("error", {})
+        reason = (err.get("errors") or [{}])[0].get("reason") or err.get("status") or ""
+        return f"{r.status_code} {reason}".strip()
+    except Exception:
+        return str(r.status_code)
+
+
 def _request(method: str, path: str, backup: bool = False, **kw):
-    """Appel à l'API Drive. Remplaçable dans les tests."""
-    headers = {"Authorization": f"Bearer {_access_token(backup)}"}
-    r = requests.request(method, API + path, headers=headers, timeout=30, **kw)
-    if r.status_code == 404:
-        return None
-    if r.status_code >= 400:
-        raise DriveError(f"Le Drive a répondu une erreur ({r.status_code}).")
-    return r.json() if r.content else {}
+    """Appel à l'API Drive. Remplaçable dans les tests. Réessaie quelques fois
+    quand le Drive demande de ralentir (trop de demandes d'affilée)."""
+    for attempt in range(5):
+        headers = {"Authorization": f"Bearer {_access_token(backup)}"}
+        r = requests.request(method, API + path, headers=headers, timeout=30, **kw)
+        if r.status_code == 404:
+            return None
+        reason = _error_reason(r) if r.status_code >= 400 else ""
+        slow_down = r.status_code in (429, 500, 502, 503) or (r.status_code == 403 and "ate" in reason)
+        if slow_down and attempt < 4:
+            time.sleep(1.5 * 2 ** attempt)
+            continue
+        if r.status_code >= 400:
+            raise DriveError(f"Le Drive a répondu une erreur ({reason})")
+        return r.json() if r.content else {}
 
 
 def _clean(name: str) -> str:
@@ -218,10 +234,19 @@ def sync_project_bg(project_id: int) -> None:
                 _category_folder(db, cat)
                 db.commit()
                 sync_state["done"] += 1
-            for task in sorted(tasks, key=lambda t: (t.parent_task_id is not None, t.order_index)):
-                _task_folder(db, task)
-                db.commit()
+            failures = []
+            for task in sorted(tasks, key=lambda t: (t.parent_task_id is not None, t.order_index or 0, t.id)):
+                try:
+                    _task_folder(db, task)
+                    db.commit()
+                except Exception as e:  # une tâche en échec ne bloque pas les autres
+                    db.rollback()
+                    failures.append(f"« {task.name} » : {e}")
+                    log.warning("Drive: tâche %s non synchronisée (%s)", task.id, e)
                 sync_state["done"] += 1
+        if failures:
+            sync_state.update(state="error", error=f"{len(failures)} tâche(s) sans dossier. Premier souci — {failures[0]}")
+            return
         sync_state["state"] = "done"
     except Exception as e:
         log.warning("Drive: synchronisation interrompue (%s)", e)

@@ -10,7 +10,7 @@ from app.models.user import User
 from app.schemas import AssignmentCreate, AssignmentUpdate, CategoryCreate, CategoryUpdate, DependencyCreate, TaskCreate, TaskUpdate
 from app.services.activity_log import log_activity
 from app.services.auth import require_user
-from app.services import drive
+from app.services import archive, drive
 from app.services.current_project import get_current_project
 from app.services.scheduler import compute_schedule
 from app.services.serialize import serialize_category, serialize_task
@@ -150,7 +150,8 @@ def delete_category(category_id: int, db: Session = Depends(get_db), user: User 
     cat = db.get(Category, category_id)
     if not cat or cat.project_id != project.id:
         raise HTTPException(404)
-    db.delete(cat)
+    log_activity(db, project.id, user.id, "category_deleted", f"{user.name} a archivé la catégorie « {cat.name} » (restaurable depuis les Archives)")
+    archive.archive_category(db, cat, user)
     db.commit()
     return {"ok": True}
 
@@ -279,8 +280,8 @@ def delete_task(task_id: int, db: Session = Depends(get_db), user: User = Depend
     if not task or task.project_id != project.id:
         raise HTTPException(404)
     task_name = task.name
-    log_activity(db, project.id, user.id, "task_deleted", f"{user.name} a supprimé la tâche « {task_name} »")
-    db.delete(task)
+    log_activity(db, project.id, user.id, "task_deleted", f"{user.name} a archivé la tâche « {task_name} » (restaurable depuis les Archives)")
+    archive.archive_task(db, task, user)
     db.commit()
     from app.services.scheduler import apply_schedule
     apply_schedule(db, project.id)

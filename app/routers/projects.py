@@ -12,6 +12,7 @@ from app.models.project import Project
 from app.models.report import Report
 from app.services.report_files import delete_report_files
 from app.models.user import User
+from app.models.archive import ArchivedItem
 from app.services.auth import require_admin, require_user
 from app.services.duplication import duplicate_project, export_project_to_dict, import_project_from_dict
 from app.services.fixtures import load_festival_fixture
@@ -149,6 +150,7 @@ def delete_project(
     delete_report_files(project_reports)
     for r in project_reports:
         db.delete(r)
+    db.query(ArchivedItem).filter(ArchivedItem.project_id == project.id).delete()
     db.delete(project)
     db.commit()
     return RedirectResponse(url="/projects", status_code=303)

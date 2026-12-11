@@ -362,7 +362,7 @@ async function saveTask() {
 
 async function deleteCurrentTask() {
   if (!currentTaskId) return;
-  if (!confirm("Supprimer cette tâche (et ses sous-tâches) ?")) return;
+  if (!confirm("Mettre cette tâche (et ses sous-tâches) dans les Archives ? Tu pourras la restaurer à tout moment.")) return;
   await apiFetch(`/api/tasks/${currentTaskId}`, { method: "DELETE" });
   closeTaskModal();
   await _tmReload();

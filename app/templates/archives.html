@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Archives{% endblock %}
+{% block content %}
+<div class="page-head"><h2>🗄️ Archives</h2></div>
+<p class="muted" style="margin-top:0">Quand une tâche ou une catégorie est retirée du planning, elle se retrouve ici avec tout son contenu (sous-tâches, personnes, messages du chat). Rien n'est perdu : on peut la remettre à sa place quand on veut.</p>
+<div class="card" id="archives-list"><span class="muted">Un petit instant…</span></div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/archives.js?v={{ ASSET_V }}"></script>
+{% endblock %}

@@ -10,9 +10,11 @@ from app.models.meeting import MeetingPeriod, MeetingNote
 from app.models.push import PushSubscription
 from app.models.activity_log import ActivityLogEntry
 from app.models.report import Report
+from app.models.archive import ArchivedItem
 
 __all__ = [
     "Base",
+    "ArchivedItem",
     "User",
     "Project",
     "Category",

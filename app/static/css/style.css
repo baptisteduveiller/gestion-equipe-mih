@@ -329,3 +329,17 @@ details.card[open] > summary::before { content: "➖ "; }
 details.card[open] > summary { margin-bottom: 8px; }
 
 .more-menu--right .more-list { left: 0; right: auto; }
+
+/* Fenêtre d'une tâche : onglets Suivi / Réglages */
+.tm-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 14px 0 12px; }
+.tm-tab { background: transparent; color: var(--text-muted); border: none; border-bottom: 2px solid transparent; border-radius: 0; font-weight: 600; padding: 8px 14px; }
+.tm-tab:hover { background: transparent; color: var(--text); }
+.tm-tab.active { color: var(--text); border-bottom-color: var(--primary); }
+.tm-status { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.tm-status button { background: transparent; color: var(--text); border: none; border-radius: 0; font-weight: 600; padding: 8px 14px; }
+.tm-status button:hover { background: var(--mih-pink-soft); color: var(--mih-pink-dark); }
+.tm-status button.active { background: var(--primary); color: #fff; }
+.tm-foot { margin-top: 20px; align-items: center; }
+#tm-panel-suivi .section-title { font-size: 14px; margin: 14px 0 6px; }
+#tf-responsibles { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+#tf-responsibles label { margin: 4px 0; }

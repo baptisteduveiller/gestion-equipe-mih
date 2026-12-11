@@ -165,6 +165,8 @@ function openNewTaskModal(context) {
   document.getElementById("task-modal-overlay").classList.remove("hidden");
   _tmSetChatEnabled(false);
   document.getElementById("tf-drive-section").classList.add("hidden");
+  document.getElementById("tf-summary").textContent = "";
+  tmResetState(true);
 }
 
 // Documents du dossier Drive de la tâche (section masquée si le Drive n'est pas branché)
@@ -263,7 +265,60 @@ function openTaskModal(taskId) {
   _tmSetChatEnabled(true);
   loadTaskChatMessages(taskId);
   loadTaskDrive(taskId);
+  document.getElementById("tf-summary").textContent = tmSummary(t);
+  tmResetState(false);
 }
+
+// ---- Fenêtre en deux onglets : Suivi (au quotidien) et Réglages (une fois) ----
+
+function setTaskTab(tab) {
+  document.getElementById("tm-panel-suivi").classList.toggle("hidden", tab !== "suivi");
+  document.getElementById("tm-panel-reglages").classList.toggle("hidden", tab !== "reglages");
+  document.getElementById("tm-tab-suivi").classList.toggle("active", tab === "suivi");
+  document.getElementById("tm-tab-reglages").classList.toggle("active", tab === "reglages");
+}
+
+// « Enregistrer » n'apparaît que s'il y a quelque chose à enregistrer.
+function tmMarkDirty() {
+  document.getElementById("tf-save-btn").classList.remove("hidden");
+}
+
+function tmResetState(isNew) {
+  setTaskTab(isNew ? "reglages" : "suivi");
+  document.getElementById("tf-save-btn").classList.toggle("hidden", !isNew);
+  document.querySelector("#task-modal-overlay details.more-menu").removeAttribute("open");
+  document.querySelector("#task-modal-overlay details.more-menu").classList.toggle("hidden", isNew);
+  tmSyncStatus();
+}
+
+function tmSyncStatus() {
+  const v = document.getElementById("tf-status").value;
+  document.querySelectorAll("#tf-status-btns button").forEach(b => b.classList.toggle("active", b.dataset.status === v));
+}
+
+function setTaskStatus(status) {
+  document.getElementById("tf-status").value = status;
+  if (status === "done") {
+    document.getElementById("tf-progress").value = 100;
+    document.getElementById("tf-progress-val").textContent = "100%";
+  }
+  tmSyncStatus();
+  tmMarkDirty();
+}
+
+function tmSummary(t) {
+  const fmt = (iso) => iso ? new Date(iso + "T00:00:00").toLocaleDateString("fr-BE", { day: "numeric", month: "long" }) : "";
+  const cat = (_tmCategories || []).find(c => c.id === t.category_id);
+  const dates = t.start_date ? (t.end_date && t.end_date !== t.start_date ? `${fmt(t.start_date)} → ${fmt(t.end_date)}` : fmt(t.start_date)) : "";
+  return [cat ? cat.name : "", dates].filter(Boolean).join(" · ");
+}
+
+const _TM_DIRTY_IDS = new Set(["tf-name", "tf-category", "tf-duration", "tf-duration-unit", "tf-milestone", "tf-start-date",
+  "tf-start-time", "tf-end-time", "tf-progress", "tf-cost-estimated", "tf-cost-actual", "tf-revenue-estimated", "tf-revenue-actual"]);
+["input", "change"].forEach(evt => document.addEventListener(evt, (e) => {
+  if (!e.target.closest || !e.target.closest("#task-modal-overlay")) return;
+  if (_TM_DIRTY_IDS.has(e.target.id) || e.target.classList.contains("tf-resp-checkbox")) tmMarkDirty();
+}));
 
 function closeTaskModal() {
   document.getElementById("task-modal-overlay").classList.add("hidden");
@@ -362,6 +417,7 @@ async function saveTask() {
 
 async function deleteCurrentTask() {
   if (!currentTaskId) return;
+  document.querySelector("#task-modal-overlay details.more-menu").removeAttribute("open");
   if (!confirm("Mettre cette tâche (et ses sous-tâches) dans les Archives ? Tu pourras la restaurer à tout moment.")) return;
   await apiFetch(`/api/tasks/${currentTaskId}`, { method: "DELETE" });
   closeTaskModal();

@@ -1,13 +1,68 @@
 <div class="modal-overlay hidden" id="task-modal-overlay">
   <div class="modal" style="max-width:640px">
-    <div class="flex between">
-      <h3 id="task-modal-title">Tâche</h3>
+    <div class="flex between" style="align-items:flex-start">
+      <div>
+        <h3 id="task-modal-title" style="margin:0">Tâche</h3>
+        <div class="muted" id="tf-summary" style="font-size:13px;margin-top:2px"></div>
+      </div>
       <div class="flex" style="gap:8px">
         <button type="button" class="secondary hidden" id="tf-add-subtask-btn" onclick="addSubtaskFromModal()" title="Créer une sous-tâche de cette tâche">+ Sous-tâche</button>
         <button class="secondary" onclick="closeTaskModal()">✕</button>
       </div>
     </div>
 
+    <div class="tm-tabs">
+      <button type="button" class="tm-tab active" id="tm-tab-suivi" onclick="setTaskTab('suivi')">Suivi</button>
+      <button type="button" class="tm-tab" id="tm-tab-reglages" onclick="setTaskTab('reglages')">Réglages</button>
+    </div>
+
+    <div id="tm-panel-suivi">
+    <div class="tm-status" id="tf-status-btns">
+      <button type="button" data-status="todo" onclick="setTaskStatus('todo')">À faire</button>
+      <button type="button" data-status="in_progress" onclick="setTaskStatus('in_progress')">En cours</button>
+      <button type="button" data-status="done" onclick="setTaskStatus('done')">Terminé</button>
+    </div>
+    <select id="tf-status" class="hidden">
+      <option value="todo">À faire</option>
+      <option value="in_progress">En cours</option>
+      <option value="done">Terminé</option>
+    </select>
+    <div class="slider-row" style="margin-top:10px">
+      <input type="range" id="tf-progress" min="0" max="100" step="5">
+      <span id="tf-progress-val">0%</span>
+    </div>
+    <div class="section-title">Responsable(s) (organisateur)</div>
+    <div id="tf-responsibles"></div>
+
+    <div class="section-title">Personnes assignées (exécution)</div>
+    <div id="tf-assignments-list"></div>
+    <div class="flex mt" style="position:relative">
+      <input type="text" id="tf-assign-search" placeholder="Rechercher un organisateur ou bénévole..." style="flex:2" autocomplete="off">
+      <button type="button" class="secondary" onclick="addAssignment()">Assigner</button>
+      <div id="tf-assign-suggestions" class="card hidden" style="position:absolute;top:38px;left:0;right:90px;z-index:20;padding:4px;max-height:220px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.15)"></div>
+    </div>
+
+    <div id="tf-drive-section" class="hidden">
+      <div class="section-title flex between">
+        <span>📁 Documents (Drive)</span>
+        <a href="#" id="tf-drive-open" target="_blank" rel="noopener" style="font-size:12px">Ouvrir le dossier →</a>
+      </div>
+      <div id="tf-drive-files" class="muted" style="font-size:13px"></div>
+    </div>
+
+    <div class="section-title flex between">
+      <span>💬 Chat de la tâche</span>
+      <a href="#" id="tf-open-chat-page-link" style="font-size:12px">Ouvrir dans l'onglet Chat →</a>
+    </div>
+    <div id="tf-chat-messages" style="max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);padding:8px;background:var(--bg)"></div>
+    <div class="flex mt">
+      <input type="text" id="tf-chat-input" placeholder="Écrire un message... (@nom pour mentionner)" autocomplete="off">
+      <button type="button" onclick="sendTaskChatMessage()">Envoyer</button>
+    </div>
+
+    </div>
+
+    <div id="tm-panel-reglages" class="hidden">
     <label>Nom</label>
     <input type="text" id="tf-name">
 
@@ -66,29 +121,6 @@
       <button type="button" class="secondary" onclick="addDependency()">Ajouter</button>
     </div>
 
-    <div class="section-title">Avancement</div>
-    <div class="slider-row">
-      <input type="range" id="tf-progress" min="0" max="100" step="5">
-      <span id="tf-progress-val">0%</span>
-    </div>
-    <label>Statut</label>
-    <select id="tf-status">
-      <option value="todo">À faire</option>
-      <option value="in_progress">En cours</option>
-      <option value="done">Terminé</option>
-    </select>
-
-    <div class="section-title">Responsable(s) (organisateur)</div>
-    <div id="tf-responsibles"></div>
-
-    <div class="section-title">Personnes assignées (exécution)</div>
-    <div id="tf-assignments-list"></div>
-    <div class="flex mt" style="position:relative">
-      <input type="text" id="tf-assign-search" placeholder="Rechercher un organisateur ou bénévole..." style="flex:2" autocomplete="off">
-      <button type="button" class="secondary" onclick="addAssignment()">Assigner</button>
-      <div id="tf-assign-suggestions" class="card hidden" style="position:absolute;top:38px;left:0;right:90px;z-index:20;padding:4px;max-height:220px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.15)"></div>
-    </div>
-
     {# Masqué (pas supprimé) quand "finances" est dans HIDDEN_TABS : les champs restent dans la page pour que les valeurs déjà saisies soient conservées à l'enregistrement. #}
     <div class="{{ 'hidden' if 'finances' in HIDDEN_TABS }}">
     <div class="section-title">Champs financiers (optionnels)</div>
@@ -100,27 +132,16 @@
     </div>
     </div>
 
-    <div id="tf-drive-section" class="hidden">
-      <div class="section-title flex between">
-        <span>📁 Documents (Drive)</span>
-        <a href="#" id="tf-drive-open" target="_blank" rel="noopener" style="font-size:12px">Ouvrir le dossier →</a>
-      </div>
-      <div id="tf-drive-files" class="muted" style="font-size:13px"></div>
     </div>
 
-    <div class="section-title flex between">
-      <span>💬 Chat de la tâche</span>
-      <a href="#" id="tf-open-chat-page-link" style="font-size:12px">Ouvrir dans l'onglet Chat →</a>
-    </div>
-    <div id="tf-chat-messages" style="max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);padding:8px;background:var(--bg)"></div>
-    <div class="flex mt">
-      <input type="text" id="tf-chat-input" placeholder="Écrire un message... (@nom pour mentionner)" autocomplete="off">
-      <button type="button" onclick="sendTaskChatMessage()">Envoyer</button>
-    </div>
-
-    <div class="flex between mt" style="margin-top:20px">
-      <button type="button" class="danger" onclick="deleteCurrentTask()" title="La tâche est mise dans les Archives, on peut la restaurer">🗄️ Archiver</button>
-      <button type="button" onclick="saveTask()">Enregistrer</button>
+    <div class="flex between tm-foot">
+      <details class="more-menu">
+        <summary title="Plus">⋯</summary>
+        <div class="more-list" style="top:auto;bottom:calc(100% + 4px);left:0;right:auto">
+          <button type="button" onclick="deleteCurrentTask()" title="La tâche est mise dans les Archives, on peut la restaurer">🗄️ Archiver cette tâche</button>
+        </div>
+      </details>
+      <button type="button" id="tf-save-btn" class="hidden" onclick="saveTask()">Enregistrer</button>
     </div>
   </div>
 </div>

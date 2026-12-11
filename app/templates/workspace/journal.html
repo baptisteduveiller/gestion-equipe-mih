@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Journal d'activité{% endblock %}
 {% block content %}
-<h2>Journal d'activité</h2>
-<p class="muted">Historique complet de toutes les modifications faites sur ce projet. Contrairement au compte-rendu de réunion, ce journal ne se réinitialise jamais.</p>
+<div class="page-head"><h2>Journal d'activité</h2></div>
+<p class="muted" style="margin-top:0">Historique de toutes les modifications faites sur ce projet. Il ne se réinitialise jamais.</p>
 <div class="card" id="journal-list"></div>
 <div class="flex" style="justify-content:center;margin-top:12px">
-  <button type="button" class="secondary" id="load-more-btn">Charger plus</button>
+  <button type="button" class="link" id="load-more-btn">Afficher les plus anciennes</button>
 </div>
 {% endblock %}
 {% block scripts %}

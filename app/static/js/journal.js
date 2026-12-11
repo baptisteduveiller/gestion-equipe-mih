@@ -26,15 +26,14 @@ async function loadJournal(reset) {
 
   for (const entry of data.entries) {
     const div = document.createElement("div");
-    div.style.padding = "8px 0";
-    div.style.borderBottom = "1px solid var(--border)";
+    div.className = "journal-row";
     const time = new Date(entry.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
     const icon = JOURNAL_ACTION_ICONS[entry.action] || "•";
     const link = journalLinkUrl(entry);
     div.innerHTML = `
       <div class="flex between">
         <span>${icon} ${escapeJournalHtml(entry.description)}</span>
-        ${link ? `<a href="${link}" style="font-size:12px">Voir →</a>` : ""}
+        ${link ? `<a href="${link}" style="font-size:13px;font-weight:600;white-space:nowrap">Voir →</a>` : ""}
       </div>
       <div class="muted" style="font-size:12px">${time}</div>
     `;

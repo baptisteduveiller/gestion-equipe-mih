@@ -257,6 +257,10 @@ button.link.danger:hover { background: #fee2e2; color: #b91c1c; }
 .more-menu .more-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; min-width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(42, 26, 18, 0.15); padding: 6px; display: flex; flex-direction: column; }
 .more-menu .more-list a, .more-menu .more-list button { display: block; text-align: left; background: transparent; color: var(--text); font-weight: 500; font-size: 14px; padding: 9px 12px; border-radius: 8px; width: 100%; }
 .more-menu .more-list a:hover, .more-menu .more-list button:hover { background: var(--mih-pink-soft); color: var(--mih-pink-dark); }
+.more-menu .more-list form { margin: 0; }
+.more-menu .more-list .danger { color: var(--danger); }
+.more-menu .more-list .danger:hover { background: #fee2e2; color: #b91c1c; }
+.more-menu .more-list a { text-decoration: none; }
 
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .page-head h2 { margin: 0; font-size: 24px; }
@@ -308,3 +312,16 @@ button.link.danger:hover { background: #fee2e2; color: #b91c1c; }
 .chat-form input { border-radius: 999px; padding: 10px 16px; }
 .mention-row { padding: 6px 0; }
 .chat-form button { white-space: nowrap; flex: 0 0 auto; }
+
+/* Journal, projets, membres */
+.journal-row { padding: 10px 2px; border-bottom: 1px solid var(--border); }
+.journal-row:last-child { border-bottom: none; }
+.member-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--surface); border-radius: var(--radius-card); padding: 12px 16px; margin-bottom: 8px; }
+.member-name { font-size: 15px; font-weight: 700; }
+.member-info { min-width: 0; overflow-wrap: anywhere; }
+.project-list-item { border-radius: var(--radius-card); border-width: 2px; }
+details.card > summary { list-style: none; }
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary::before { content: "➕ "; }
+details.card[open] > summary::before { content: "➖ "; }
+details.card[open] > summary { margin-bottom: 8px; }

@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Membres de l'équipe{% endblock %}
 {% block content %}
-<h2>Membres de l'équipe</h2>
+<div class="page-head"><h2>Membres de l'équipe</h2></div>
 {% if error %}<p style="color:var(--danger)">{{ error }}</p>{% endif %}
 {% if invite_path %}
-<div class="card mb" style="border-color:var(--success)">
+<div class="card mb" style="border:2px solid var(--success)">
   <strong>Lien de connexion pour {{ invite_user.name }}</strong>
   <p class="muted" style="font-size:13px;margin:6px 0">
     Transmets-lui ce lien (message, SMS…). Il lui permet de choisir lui-même son
@@ -13,7 +13,7 @@
   </p>
   <div class="flex">
     <input type="text" id="invite-link" readonly data-path="{{ invite_path }}">
-    <button type="button" class="secondary" onclick="copyInviteLink()">Copier</button>
+    <button type="button" onclick="copyInviteLink()">📋 Copier</button>
   </div>
 </div>
 <script>
@@ -25,50 +25,45 @@ function copyInviteLink() {
 }
 </script>
 {% endif %}
-<table class="card">
-  <thead><tr><th>Nom</th><th>Email</th><th>Admin</th><th></th></tr></thead>
-  <tbody>
-  {% for u in users %}
-    <tr>
-      <td>{{ u.name }} {% if u.is_protected %}<span title="Compte protégé : ne peut pas perdre son rôle admin ni être supprimé">🔒</span>{% endif %}</td>
-      <td>{{ u.email }}</td>
-      <td>{{ '✅' if u.is_admin else '' }}</td>
-      <td class="flex">
-        <button type="button" class="secondary" onclick="document.getElementById('edit-{{ u.id }}').classList.toggle('hidden')">Modifier</button>
+<div class="mb">
+{% for u in users %}
+  <div class="member-row">
+    <div class="member-info">
+      <div class="member-name">{{ u.name }} {% if u.is_protected %}<span title="Compte protégé : ne peut pas perdre son rôle admin ni être supprimé">🔒</span>{% endif %}{% if u.is_admin %} <span class="badge in_progress">Admin</span>{% endif %}</div>
+      <div class="muted" style="font-size:13px">{{ u.email }}</div>
+    </div>
+    <details class="more-menu">
+      <summary>⋯ Actions</summary>
+      <div class="more-list">
+        <button type="button" onclick="this.closest('details').removeAttribute('open'); document.getElementById('edit-{{ u.id }}').classList.toggle('hidden')">✏️ Modifier le nom ou l'email</button>
         <form method="post" action="/members/{{ u.id }}/reset-link">
-          <button type="submit" class="secondary" title="Génère un lien à envoyer à la personne pour qu'elle choisisse (ou re-choisisse, en cas d'oubli) son mot de passe">Lien de connexion</button>
+          <button type="submit" title="Génère un lien à envoyer à la personne pour qu'elle choisisse (ou re-choisisse, en cas d'oubli) son mot de passe">🔗 Générer un lien de connexion</button>
         </form>
-        {% if u.is_protected %}
-          <span class="muted" style="font-size:12px">Compte protégé</span>
-        {% else %}
-          <form method="post" action="/members/{{ u.id }}/toggle-admin">
-            <button type="submit" class="secondary">{{ 'Retirer admin' if u.is_admin else 'Rendre admin' }}</button>
-          </form>
-          {% if u.id != current_user.id %}
-          <form method="post" action="/members/{{ u.id }}/delete" onsubmit="return confirm('Supprimer ce membre ?');">
-            <button type="submit" class="danger">Supprimer</button>
-          </form>
-          {% endif %}
+        {% if not u.is_protected %}
+        <form method="post" action="/members/{{ u.id }}/toggle-admin">
+          <button type="submit">{{ '⬇️ Retirer le rôle admin' if u.is_admin else '⬆️ Rendre admin' }}</button>
+        </form>
+        {% if u.id != current_user.id %}
+        <form method="post" action="/members/{{ u.id }}/delete" onsubmit="return confirm('Supprimer ce membre ?');">
+          <button type="submit" class="danger">🗑️ Supprimer ce membre</button>
+        </form>
         {% endif %}
-      </td>
-    </tr>
-    <tr id="edit-{{ u.id }}" class="hidden">
-      <td colspan="4">
-        <div class="card" style="max-width:420px">
-          <form method="post" action="/members/{{ u.id }}/edit">
-            <label>Nom</label>
-            <input type="text" name="name" value="{{ u.name }}" required>
-            <label>Email</label>
-            <input type="email" name="email" value="{{ u.email }}" required>
-            <p class="muted" style="font-size:12px">Le mot de passe ne se gère pas ici : utilise « Lien de connexion » pour que la personne le choisisse elle-même.</p>
-            <button type="submit" style="margin-top:12px">Enregistrer</button>
-          </form>
-        </div>
-      </td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
+        {% endif %}
+      </div>
+    </details>
+  </div>
+  <div id="edit-{{ u.id }}" class="card hidden mb" style="max-width:420px">
+    <form method="post" action="/members/{{ u.id }}/edit">
+      <label>Nom</label>
+      <input type="text" name="name" value="{{ u.name }}" required>
+      <label>Email</label>
+      <input type="email" name="email" value="{{ u.email }}" required>
+      <p class="muted" style="font-size:12px">Le mot de passe ne se gère pas ici : utilise « Générer un lien de connexion » pour que la personne le choisisse elle-même.</p>
+      <button type="submit" style="margin-top:12px">Enregistrer</button>
+    </form>
+  </div>
+{% endfor %}
+</div>
 
 <div class="card mt" style="max-width:420px">
   <h3>Ajouter un membre</h3>

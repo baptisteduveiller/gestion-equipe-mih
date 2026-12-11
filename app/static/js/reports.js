@@ -11,7 +11,7 @@ async function loadReports() {
   if (!rows.length) { box.innerHTML = '<div class="card muted">Aucun signalement pour l\'instant.</div>'; return; }
   box.innerHTML = rows.map(r => {
     const when = new Date(r.created_at + "Z").toLocaleString("fr-BE", { dateStyle: "short", timeStyle: "short" });
-    const border = r.status === "new" ? "border-color:var(--primary)" : "";
+    const border = r.status === "new" ? "border:2px solid var(--primary)" : "";
     return `
     <div class="card mb" style="${border}">
       <div class="flex between wrap">
@@ -19,11 +19,11 @@ async function loadReports() {
         <span class="muted" style="font-size:12px">${when} · ${REPORT_LABELS[r.status]}</span>
       </div>
       ${r.description ? `<p style="white-space:pre-wrap;margin:8px 0">${esc(r.description)}</p>` : ""}
-      ${r.has_photo ? `<a href="/reports/photo/${r.id}" target="_blank" rel="noopener"><img src="/reports/photo/${r.id}" alt="Photo du signalement" loading="lazy" style="max-width:100%;max-height:320px;border-radius:8px;display:block"></a>` : ""}
+      ${r.has_photo ? `<a href="/reports/photo/${r.id}" target="_blank" rel="noopener"><img src="/reports/photo/${r.id}" alt="Photo du signalement" loading="lazy" style="max-width:100%;max-height:320px;border-radius:12px;display:block"></a>` : ""}
       <div class="flex mt" style="margin-top:10px">
-        ${r.status !== "seen" ? `<button type="button" class="secondary" onclick="setReportStatus(${r.id}, 'seen')">Marquer comme vu</button>` : ""}
-        ${r.status !== "done" ? `<button type="button" onclick="setReportStatus(${r.id}, 'done')">Marquer comme traité</button>` : `<button type="button" class="secondary" onclick="setReportStatus(${r.id}, 'new')">Rouvrir</button>`}
-        <button type="button" class="danger" onclick="deleteReport(${r.id})">Supprimer</button>
+        ${r.status !== "done" ? `<button type="button" onclick="setReportStatus(${r.id}, 'done')">✅ Marquer comme traité</button>` : `<button type="button" class="secondary" onclick="setReportStatus(${r.id}, 'new')">Rouvrir</button>`}
+        ${r.status === "new" ? `<button type="button" class="link" onclick="setReportStatus(${r.id}, 'seen')">Marquer comme vu</button>` : ""}
+        <button type="button" class="link danger" onclick="deleteReport(${r.id})" style="margin-left:auto">🗑️ Supprimer</button>
       </div>
     </div>`;
   }).join("");

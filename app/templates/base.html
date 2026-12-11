@@ -55,10 +55,18 @@
   </div>
 </header>
 <nav class="main-nav" aria-label="Navigation principale">
+  <a href="/app" class="tab">📊 Retour au planning</a>
   <a href="/projects" class="tab">📁 Projets</a>
   <a href="/members" class="tab">👥 Membres</a>
   <a href="/account/password" class="tab">🔑 Mon compte</a>
 </nav>
+{% else %}
+<header class="app-header">
+  <div class="brand-block">
+    <div class="brand-logo">MIH</div>
+    <div class="brand">Made in Hautrage</div>
+  </div>
+</header>
 {% endif %}
 <main class="content">
 {% block content %}{% endblock %}

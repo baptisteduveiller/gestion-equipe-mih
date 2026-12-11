@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -7,16 +8,23 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.config import OPEN_REGISTRATION
+from app.config import OPEN_REGISTRATION, SECRET_KEY
 from app.database import get_db
 from app.templating import templates
 from app.models.user import User
 from app.services.auth import hash_password, require_admin, require_user, verify_password
+from app.services.mailer import MailError, mail_enabled, send_code_mail
 
 router = APIRouter()
 
 MIN_PASSWORD_LENGTH = 8
 LINK_VALIDITY = timedelta(hours=48)
+# Code de confirmation reçu par e-mail
+CODE_VALIDITY = timedelta(minutes=10)
+CODE_COOLDOWN = timedelta(seconds=60)  # délai minimum entre deux envois à la même adresse
+MAX_CODE_ATTEMPTS = 5
+# Après confirmation du code, le lien pour choisir le mot de passe est court
+CONFIRMED_LINK_VALIDITY = timedelta(minutes=30)
 
 
 def _utcnow() -> datetime:
@@ -27,12 +35,12 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def _issue_link(user: User) -> str:
+def _issue_link(user: User, validity: timedelta = LINK_VALIDITY) -> str:
     """Génère un lien à usage unique (remplace le précédent) et retourne le
     chemin à communiquer à la personne. Seul le hash du jeton est stocké."""
     token = secrets.token_urlsafe(32)
     user.reset_token_hash = _hash_token(token)
-    user.reset_token_expires = _utcnow() + LINK_VALIDITY
+    user.reset_token_expires = _utcnow() + validity
     return f"/set-password/{token}"
 
 
@@ -62,6 +70,104 @@ def login_page(request: Request, next: str = "/app"):
     return templates.TemplateResponse(
         "login.html", {"request": request, "error": None, "next": next}
     )
+
+
+def _hash_code(user: User, code: str) -> str:
+    """HMAC du code (lié à l'utilisateur et à la clé secrète) : un code à 6
+    chiffres serait trivial à retrouver depuis un simple SHA-256."""
+    return hmac.new(SECRET_KEY.encode(), f"{user.id}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def _render_access(request: Request, *, step: str, mode: str, email: str = "", error: str | None = None,
+                   info: str | None = None, status_code: int = 200):
+    return templates.TemplateResponse(
+        "access.html",
+        {"request": request, "step": step, "mode": mode, "email": email, "error": error, "info": info,
+         "minutes": int(CODE_VALIDITY.total_seconds() // 60)},
+        status_code=status_code,
+    )
+
+
+@router.get("/first-login", response_class=HTMLResponse)
+def first_login_page(request: Request):
+    return _render_access(request, step="email", mode="first")
+
+
+@router.get("/forgot-password", response_class=HTMLResponse)
+def forgot_password_page(request: Request):
+    return _render_access(request, step="email", mode="forgot")
+
+
+@router.post("/access/request")
+def access_request(
+    request: Request,
+    email: str = Form(...),
+    mode: str = Form("first"),
+    db: Session = Depends(get_db),
+):
+    """Envoie un code de confirmation à l'adresse si elle est enregistrée.
+    La réponse est identique que l'adresse existe ou non, pour ne pas révéler
+    qui figure dans la base."""
+    mode = "forgot" if mode == "forgot" else "first"
+    email_norm = email.strip().lower()
+    info = f"Si cette adresse est enregistrée, un code à 6 chiffres vient de t'être envoyé (valable {int(CODE_VALIDITY.total_seconds() // 60)} minutes)."
+    if not mail_enabled():
+        return _render_access(
+            request, step="email", mode=mode, email=email_norm, status_code=503,
+            error="L'envoi de codes par e-mail n'est pas encore activé. Demande à un administrateur de t'envoyer un lien de connexion.",
+        )
+    user = db.query(User).filter(User.email == email_norm).first()
+    if user:
+        issued_at = user.login_code_expires - CODE_VALIDITY if user.login_code_expires else None
+        recently_sent = issued_at and (_utcnow() - issued_at) < CODE_COOLDOWN
+        if not recently_sent:
+            code = f"{secrets.randbelow(1_000_000):06d}"
+            user.login_code_hash = _hash_code(user, code)
+            user.login_code_expires = _utcnow() + CODE_VALIDITY
+            user.login_code_attempts = 0
+            db.commit()
+            try:
+                send_code_mail(user.email, user.name, code, int(CODE_VALIDITY.total_seconds() // 60))
+            except MailError:
+                return _render_access(
+                    request, step="email", mode=mode, email=email_norm, status_code=502,
+                    error="Impossible d'envoyer le mail pour le moment. Réessaie plus tard ou demande un lien à un administrateur.",
+                )
+    return _render_access(request, step="code", mode=mode, email=email_norm, info=info)
+
+
+@router.post("/access/verify")
+def access_verify(
+    request: Request,
+    email: str = Form(...),
+    code: str = Form(...),
+    mode: str = Form("first"),
+    db: Session = Depends(get_db),
+):
+    mode = "forgot" if mode == "forgot" else "first"
+    email_norm = email.strip().lower()
+    code = "".join(ch for ch in code if ch.isdigit())
+    user = db.query(User).filter(User.email == email_norm).first()
+    valid = False
+    if user and user.login_code_hash and user.login_code_expires and user.login_code_expires > _utcnow() \
+            and (user.login_code_attempts or 0) < MAX_CODE_ATTEMPTS:
+        if hmac.compare_digest(user.login_code_hash, _hash_code(user, code)):
+            valid = True
+        else:
+            user.login_code_attempts = (user.login_code_attempts or 0) + 1
+            db.commit()
+    if not valid:
+        return _render_access(
+            request, step="code", mode=mode, email=email_norm, status_code=400,
+            error="Code incorrect ou expiré. Vérifie le code, ou redemande-en un nouveau.",
+        )
+    # Adresse confirmée : le code est consommé et la personne choisit son mot de passe.
+    user.login_code_hash = None
+    user.login_code_expires = None
+    user.login_code_attempts = 0
+    path = _issue_link(user, CONFIRMED_LINK_VALIDITY)
+    db.commit()
+    return RedirectResponse(url=path, status_code=303)
 
 
 @router.post("/login")

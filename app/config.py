@@ -31,6 +31,21 @@ HIDDEN_TABS = {"finances", "reunion"}
 # reste possible (elle devient administrateur).
 OPEN_REGISTRATION = False
 
+# Envoi d'e-mails (codes de confirmation, mot de passe oublié) via SMTP.
+# Les identifiants ne sont JAMAIS dans le code : ils se saisissent dans les
+# variables d'environnement de Render (SMTP_USER, SMTP_PASSWORD). Pour Gmail,
+# SMTP_PASSWORD est un « mot de passe d'application », pas le mot de passe du
+# compte. Sans ces variables, l'envoi est désactivé (le lien généré par un
+# administrateur reste disponible en secours).
+SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+SMTP_USER = os.environ.get("SMTP_USER", "").strip()
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "").replace(" ", "")
+MAIL_FROM_NAME = os.environ.get("MAIL_FROM_NAME", "Made in Hautrage – Organisation")
+# Développement local uniquement : affiche le code dans la console au lieu
+# de l'envoyer (ne JAMAIS activer en production).
+MAIL_CONSOLE = os.environ.get("MAIL_CONSOLE") == "1"
+
 # Organisateurs à préencoder au premier démarrage
 INITIAL_ORGANIZERS = [
     {"name": "François", "email": "francois@example.com"},

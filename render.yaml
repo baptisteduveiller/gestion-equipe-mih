@@ -8,6 +8,13 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.10
+      # Envoi des codes de confirmation par e-mail (Gmail). À saisir dans le
+      # tableau de bord Render, jamais dans le dépôt.
+      # SMTP_PASSWORD = « mot de passe d'application » Google (16 caractères).
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
     # Disque persistant : indispensable pour que le fichier SQLite
     # (dossier data/) survive aux redéploiements et aux redémarrages.
     # Nécessite le plan "starter" (ou supérieur) sur Render, le plan

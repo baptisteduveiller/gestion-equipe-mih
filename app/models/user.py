@@ -25,6 +25,12 @@ class User(Base):
     # personne d'autre ne connaît. Seul le hash du jeton est stocké.
     reset_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     reset_token_expires: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Code de confirmation à 6 chiffres envoyé par e-mail (première connexion
+    # ou mot de passe oublié). Seul un hash est stocké ; le code expire vite
+    # et ne tolère qu'un nombre limité d'essais.
+    login_code_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    login_code_expires: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    login_code_attempts: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)
     )

@@ -77,7 +77,7 @@ def _notify_organizers(report_id: int) -> None:
         body = (report.description or "Photo reçue")[:100]
         for o in organizers:
             try:
-                send_push_to_user(db, o.id, title=f"Signalement de {author}", body=body, url="/signalements")
+                send_push_to_user(db, o.id, title=f"Signalement de {author}", body=body, url="/m/signalements")
             except Exception:
                 log.warning("Push non envoyé")
         if mail_enabled():

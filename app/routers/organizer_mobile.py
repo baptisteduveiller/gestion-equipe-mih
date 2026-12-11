@@ -112,3 +112,11 @@ def organizer_chat(
         "initial_task_name": task.name if valid else None,
         "users": users,
     })
+
+
+@router.get("/m/benevoles", response_class=HTMLResponse)
+def organizer_volunteers(request: Request, user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    """Candidatures et fiches des bénévoles, version téléphone."""
+    return templates.TemplateResponse("organizer/volunteers.html", {
+        "request": request, "user": user, "project": project, "active": "volunteers",
+    })

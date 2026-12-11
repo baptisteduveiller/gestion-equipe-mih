@@ -1,0 +1,27 @@
+{% extends "volunteer/base.html" %}
+{% block title %}Bénévoles · Made in Hautrage{% endblock %}
+{% block header %}
+<header class="v-header v-header--compact">
+  <a class="v-back" href="/m">← Accueil</a>
+  <h1>Les bénévoles</h1>
+</header>
+{% endblock %}
+{% block content %}
+<div id="mb-apps"></div>
+<div class="v-section">Dans l'équipe <span class="v-muted" id="mb-count"></span></div>
+<input type="search" id="mb-search" class="v-input" placeholder="Chercher un prénom, un nom…" aria-label="Chercher un bénévole" autocomplete="off">
+<div id="mb-list"><div class="v-card v-muted">Un petit instant…</div></div>
+{% endblock %}
+{% block nav %}
+<nav class="v-nav" aria-label="Navigation">
+  <div class="v-nav-inner">
+    <a href="/m"><span class="v-ico" aria-hidden="true">🏠</span>Accueil</a>
+    <a href="/m/taches"><span class="v-ico" aria-hidden="true">✅</span>Tâches</a>
+    <a href="/m/chat"><span class="v-ico" aria-hidden="true">💬</span>Chat</a>
+    <a href="/m/signalements"><span class="v-ico" aria-hidden="true">📸</span>Signalements</a>
+  </div>
+</nav>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/organizer-volunteers.js?v={{ ASSET_V }}"></script>
+{% endblock %}

@@ -202,7 +202,7 @@ async def publish_message(db, project: Project, author: User, task_id: int | Non
     notified = set()
     for mentioned in mentioned_users:
         notified.add(mentioned.id)
-        link = f"/v/tache/{task_id}" if mentioned.role == "volunteer" and task_id else (f"/chat?task_id={task_id}" if task_id else "/chat")
+        link = f"/v/tache/{task_id}" if mentioned.role == "volunteer" and task_id else (f"/m/chat?task_id={task_id}" if task_id else "/m/chat")
         send_push_to_user(db, mentioned.id, title=f"{author.name} vous a mentionné(e)", body=content[:120] + task_label, url=link)
 
     # Messages d'une tâche : le bénévole prévient les responsables, un
@@ -211,7 +211,7 @@ async def publish_message(db, project: Project, author: User, task_id: int | Non
         if author.role == "volunteer":
             for r in task.responsibles:
                 if r.user_id not in notified and r.user_id != author.id:
-                    send_push_to_user(db, r.user_id, title=f"{author.name} · {task.name}", body=content[:120], url=f"/chat?task_id={task_id}")
+                    send_push_to_user(db, r.user_id, title=f"{author.name} · {task.name}", body=content[:120], url=f"/m/chat?task_id={task_id}")
         else:
             for a in task.assignments:
                 if not a.volunteer_id:

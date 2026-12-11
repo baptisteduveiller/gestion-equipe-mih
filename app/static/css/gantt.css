@@ -1,7 +1,7 @@
 #gantt-container {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: none;
+  border-radius: var(--radius-card);
   overflow: hidden;
 }
 .gantt-scroll {
@@ -96,9 +96,9 @@
 }
 .gantt-rows { position: relative; }
 .gantt-row { display: flex; height: 34px; }
-.gantt-row:nth-child(even) .gantt-row-timeline { background: #fafbfc; }
-.gantt-row.category-row .gantt-sidebar-cell { font-weight: 700; background: #f1f5f9; }
-.gantt-row.category-row .gantt-row-timeline { background: #f1f5f9; }
+.gantt-row:nth-child(even) .gantt-row-timeline { background: #FFFAF5; }
+.gantt-row.category-row .gantt-sidebar-cell { font-weight: 700; background: #FFE9D6; }
+.gantt-row.category-row .gantt-row-timeline { background: #FFE9D6; }
 .gantt-row-timeline {
   position: relative;
   border-bottom: 1px solid var(--border);
@@ -108,7 +108,7 @@
   position: absolute;
   top: 6px;
   height: 22px;
-  border-radius: 5px;
+  border-radius: 8px;
   background: var(--status-todo);
   cursor: pointer;
   display: flex;
@@ -128,7 +128,7 @@
 .gantt-bar.status-in_progress { background: var(--status-in_progress); }
 .gantt-bar.status-done { background: var(--status-done); }
 .gantt-bar.status-late { background: var(--status-late); }
-.gantt-bar.critical { outline: 2px solid #dc2626; outline-offset: 1px; }
+.gantt-bar.critical { outline: 2px solid var(--danger); outline-offset: 1px; }
 .gantt-bar .resize-handle { position: absolute; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
 .gantt-bar .resize-handle.left { left: 0; }
 .gantt-bar .resize-handle.right { right: 0; }
@@ -139,7 +139,8 @@
   width: 20px;
   height: 20px;
   transform: rotate(45deg);
-  background: #7c3aed;
+  background: var(--mih-pink);
+  border-radius: 4px;
   cursor: pointer;
   box-shadow: 0 1px 2px rgba(0,0,0,0.15);
 }
@@ -155,8 +156,8 @@
   z-index: 1;
   pointer-events: none;
 }
-.gantt-vline.jourj { background: #f59e0b; }
-.gantt-vline.now { background: #ef4444; }
+.gantt-vline.jourj { background: var(--mih-pink-dark); }
+.gantt-vline.now { background: var(--danger); }
 .gantt-vline::after {
   content: attr(data-label);
   position: absolute;
@@ -181,8 +182,8 @@
 
 .toolbar-group { display: flex; flex-direction: column; gap: 4px; }
 .toolbar-group-label {
-  font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em;
-  color: var(--text-muted); font-weight: 600;
+  font-size: 12px;
+  color: var(--text-muted); font-weight: 700;
 }
 .toolbar-groups > .flex > .toolbar-group + .toolbar-group {
   border-left: 1px solid var(--border);

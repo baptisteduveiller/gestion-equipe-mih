@@ -272,7 +272,7 @@ function statusClass(t) {
 function responsibleColor(t) {
   if (!t.responsibles.length) return "#94a3b8";
   const id = t.responsibles[0].user_id;
-  const palette = ["#2563eb", "#16a34a", "#d97706", "#7c3aed", "#db2777", "#0891b2", "#65a30d"];
+  const palette = ["#F37021", "#ED1E79", "#16a34a", "#7c3aed", "#0891b2", "#d97706", "#65a30d"];
   return palette[id % palette.length];
 }
 

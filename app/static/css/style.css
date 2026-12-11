@@ -223,19 +223,21 @@ table th { color: var(--text-muted); font-weight: 700; font-size: 12px; }
 
 .segmented-control {
   display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
 }
 .segmented-control button {
-  border-radius: 0;
+  border-radius: 999px;
   border: none;
-  background: var(--surface);
+  background: transparent;
   color: var(--text);
-  padding: 8px 12px;
+  padding: 6px 14px;
+  font-weight: 600;
 }
+.segmented-control button:hover { background: var(--mih-pink-soft); }
 .segmented-control button.active { background: var(--primary); color: white; }
-.segmented-control button:not(:last-child) { border-right: 1px solid var(--border); }
 
 .two-col { display: grid; grid-template-columns: 1fr; gap: 16px; }
 @media (min-width: 900px) {
@@ -325,3 +327,5 @@ details.card > summary::-webkit-details-marker { display: none; }
 details.card > summary::before { content: "➕ "; }
 details.card[open] > summary::before { content: "➖ "; }
 details.card[open] > summary { margin-bottom: 8px; }
+
+.more-menu--right .more-list { left: 0; right: auto; }

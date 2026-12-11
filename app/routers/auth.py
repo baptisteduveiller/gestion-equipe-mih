@@ -78,42 +78,42 @@ def _hash_code(user: User, code: str) -> str:
     return hmac.new(SECRET_KEY.encode(), f"{user.id}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
-def _render_access(request: Request, *, step: str, mode: str, email: str = "", error: str | None = None,
+def _render_access(request: Request, *, step: str, email: str = "", error: str | None = None,
                    info: str | None = None, status_code: int = 200):
     return templates.TemplateResponse(
         "access.html",
-        {"request": request, "step": step, "mode": mode, "email": email, "error": error, "info": info,
+        {"request": request, "step": step, "email": email, "error": error, "info": info,
          "minutes": int(CODE_VALIDITY.total_seconds() // 60)},
         status_code=status_code,
     )
 
 
-@router.get("/first-login", response_class=HTMLResponse)
-def first_login_page(request: Request):
-    return _render_access(request, step="email", mode="first")
-
-
 @router.get("/forgot-password", response_class=HTMLResponse)
 def forgot_password_page(request: Request):
-    return _render_access(request, step="email", mode="forgot")
+    """Page unique « première connexion ou mot de passe oublié » : un compte
+    sans mot de passe choisi suit exactement le même parcours."""
+    return _render_access(request, step="email")
+
+
+@router.get("/first-login")
+def first_login_redirect():
+    return RedirectResponse(url="/forgot-password", status_code=303)
 
 
 @router.post("/access/request")
 def access_request(
     request: Request,
     email: str = Form(...),
-    mode: str = Form("first"),
     db: Session = Depends(get_db),
 ):
     """Envoie un code de confirmation à l'adresse si elle est enregistrée.
     La réponse est identique que l'adresse existe ou non, pour ne pas révéler
     qui figure dans la base."""
-    mode = "forgot" if mode == "forgot" else "first"
     email_norm = email.strip().lower()
     info = f"Si cette adresse est enregistrée, un code à 6 chiffres vient de t'être envoyé (valable {int(CODE_VALIDITY.total_seconds() // 60)} minutes)."
     if not mail_enabled():
         return _render_access(
-            request, step="email", mode=mode, email=email_norm, status_code=503,
+            request, step="email", email=email_norm, status_code=503,
             error="L'envoi de codes par e-mail n'est pas encore activé. Demande à un administrateur de t'envoyer un lien de connexion.",
         )
     user = db.query(User).filter(User.email == email_norm).first()
@@ -130,10 +130,10 @@ def access_request(
                 send_code_mail(user.email, user.name, code, int(CODE_VALIDITY.total_seconds() // 60))
             except MailError:
                 return _render_access(
-                    request, step="email", mode=mode, email=email_norm, status_code=502,
+                    request, step="email", email=email_norm, status_code=502,
                     error="Impossible d'envoyer le mail pour le moment. Réessaie plus tard ou demande un lien à un administrateur.",
                 )
-    return _render_access(request, step="code", mode=mode, email=email_norm, info=info)
+    return _render_access(request, step="code", email=email_norm, info=info)
 
 
 @router.post("/access/verify")
@@ -141,10 +141,8 @@ def access_verify(
     request: Request,
     email: str = Form(...),
     code: str = Form(...),
-    mode: str = Form("first"),
     db: Session = Depends(get_db),
 ):
-    mode = "forgot" if mode == "forgot" else "first"
     email_norm = email.strip().lower()
     code = "".join(ch for ch in code if ch.isdigit())
     user = db.query(User).filter(User.email == email_norm).first()
@@ -158,7 +156,7 @@ def access_verify(
             db.commit()
     if not valid:
         return _render_access(
-            request, step="code", mode=mode, email=email_norm, status_code=400,
+            request, step="code", email=email_norm, status_code=400,
             error="Code incorrect ou expiré. Vérifie le code, ou redemande-en un nouveau.",
         )
     # Adresse confirmée : le code est consommé et la personne choisit son mot de passe.

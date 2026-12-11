@@ -1,0 +1,64 @@
+{% extends "volunteer/base.html" %}
+{% block title %}Confidentialité · Made in Hautrage{% endblock %}
+{% block header %}
+<header class="v-header v-header--compact">
+  <a class="v-back" href="#" onclick="if (history.length > 1) { history.back(); } else { location.href = '/'; } return false;">← Retour</a>
+  <h1>Tes données personnelles</h1>
+</header>
+{% endblock %}
+{% block nav %}{% endblock %}
+{% block content %}
+<div class="v-card v-prose">
+  <p><strong>En bref :</strong> on garde seulement ce qu'il faut pour organiser le festival, on ne le vend à personne, et tu peux demander à tout effacer quand tu veux.</p>
+</div>
+
+<div class="v-section">Qui s'occupe de tes données ?</div>
+<div class="v-card v-prose">
+  <p>L'équipe d'organisation du festival <strong>Made in Hautrage</strong>.</p>
+</div>
+
+<div class="v-section">Ce qu'on garde</div>
+<div class="v-card v-prose">
+  <ul>
+    <li>Ton <strong>nom</strong>, ton <strong>adresse e-mail</strong> et ton <strong>téléphone</strong>.</li>
+    <li>Tes <strong>disponibilités</strong> et ce que tu aimerais faire.</li>
+    <li>Les <strong>tâches</strong> auxquelles tu es affecté(e) et tes horaires.</li>
+    <li>Tes <strong>messages</strong> dans la discussion de ta tâche.</li>
+    <li>Tes <strong>signalements</strong> (photo et texte) si tu en envoies.</li>
+    <li>La <strong>date</strong> à laquelle tu as accepté que l'on garde ces informations.</li>
+    <li>Ton mot de passe, <strong>jamais en clair</strong> : personne, pas même les organisateurs, ne peut le lire.</li>
+  </ul>
+</div>
+
+<div class="v-section">Pourquoi ?</div>
+<div class="v-card v-prose">
+  <p>Uniquement pour organiser le festival : te contacter, te placer sur des tâches, te prévenir et te permettre de discuter avec ton équipe. Pas de publicité, pas de revente.</p>
+</div>
+
+<div class="v-section">Qui peut les voir ?</div>
+<div class="v-card v-prose">
+  <ul>
+    <li>Les <strong>organisateurs</strong> voient tout ce qui te concerne.</li>
+    <li>Les <strong>autres bénévoles</strong> de ta tâche voient ton <strong>nom</strong> et tes <strong>horaires</strong>, et lisent la discussion de la tâche. Ton téléphone et ton e-mail ne leur sont pas montrés.</li>
+    <li>Tes <strong>signalements</strong> ne sont vus que par les organisateurs.</li>
+    <li>L'application est hébergée chez un prestataire technique (Render) et les e-mails partent d'une boîte Gmail du festival.</li>
+  </ul>
+</div>
+
+<div class="v-section">Combien de temps ?</div>
+<div class="v-card v-prose">
+  <p>On garde ta fiche d'une édition à l'autre, pour pouvoir te recontacter si tu veux revenir. Les photos et informations des éditions passées sont conservées comme archives de l'organisation. <strong>À tout moment, tu peux demander que tout soit effacé</strong>, et on le fait.</p>
+</div>
+
+<div class="v-section">Tes droits</div>
+<div class="v-card v-prose">
+  <ul>
+    <li><strong>Voir</strong> ce qu'on a sur toi.</li>
+    <li><strong>Corriger</strong> : tu peux modifier ton nom, ton téléphone et tes indisponibilités dans « Mon profil ».</li>
+    <li><strong>Effacer</strong> ou <strong>limiter</strong> l'usage de tes données : il suffit de le demander.</li>
+    <li>Retirer ton accord quand tu veux.</li>
+  </ul>
+  <p><strong>Pour toute demande</strong> : parle à un organisateur{% if contact_email %} ou écris à <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% endif %}.</p>
+  <p class="v-muted">Si tu estimes que tes droits ne sont pas respectés, tu peux aussi t'adresser à l'Autorité de protection des données (Belgique), sur autoriteprotectiondonnees.be.</p>
+</div>
+{% endblock %}

@@ -57,6 +57,10 @@ extra = os.environ.get("PUBLIC_FORM_ORIGINS")
 if extra:
     PUBLIC_FORM_ORIGINS += [o.strip() for o in extra.split(",") if o.strip()]
 
+# Adresse affichée dans le texte de confidentialité pour exercer ses droits
+# (accès, correction, suppression). Par défaut : l'adresse d'envoi des mails.
+PRIVACY_CONTACT_EMAIL = os.environ.get("PRIVACY_CONTACT_EMAIL", "").strip() or SMTP_USER
+
 # Organisateurs à préencoder au premier démarrage
 INITIAL_ORGANIZERS = [
     {"name": "François", "email": "francois@example.com"},

@@ -1,0 +1,79 @@
+{% extends "volunteer/base.html" %}
+{% block title %}Mon profil · Made in Hautrage{% endblock %}
+{% block header %}
+<header class="v-header v-header--compact">
+  <a class="v-back" href="/v">← Accueil</a>
+  <h1>Mon profil</h1>
+</header>
+{% endblock %}
+{% block content %}
+<div id="msg">
+{% if msg_text %}
+  <div class="v-card" style="text-align:center">
+    <span class="v-chip {{ 'v-chip--ok' if msg_kind == 'ok' }}">{{ msg_text }}</span>
+  </div>
+{% endif %}
+</div>
+
+<div class="v-section">Mes coordonnées</div>
+<div class="v-card">
+  <form method="post" action="/v/profil">
+    <label class="v-label" for="p-name">Nom</label>
+    <input class="v-input" id="p-name" name="name" type="text" value="{{ volunteer.name }}" maxlength="150" required autocomplete="name">
+    <label class="v-label" for="p-phone">Téléphone</label>
+    <input class="v-input" id="p-phone" name="phone" type="tel" value="{{ volunteer.phone or '' }}" maxlength="50" autocomplete="tel">
+    <label class="v-label">Adresse e-mail</label>
+    <div class="v-input v-input--readonly">{{ user.email }}</div>
+    <div class="v-muted" style="margin-top:4px">C'est avec elle que tu te connectes. Pour la changer, préviens un organisateur.</div>
+    <button type="submit" class="v-btn v-btn--primary" style="margin-top:14px"><span aria-hidden="true">💾</span> Enregistrer</button>
+  </form>
+</div>
+
+<div class="v-section">Mes indisponibilités</div>
+<div class="v-card">
+  <div class="v-muted" style="margin-bottom:6px">Les jours où tu ne peux pas venir. Les organisateurs en tiennent compte.</div>
+  {% for u in indispos %}
+  <div class="v-row">
+    <span>{% if u.same_day %}{{ u.start }}{% else %}{{ u.start }} → {{ u.end }}{% endif %}{% if u.reason %}<br><span class="v-muted">{{ u.reason }}</span>{% endif %}</span>
+    <form method="post" action="/v/profil/indisponibilites/{{ u.id }}/supprimer">
+      <button type="submit" class="v-link-btn" aria-label="Retirer cette indisponibilité">🗑️ Retirer</button>
+    </form>
+  </div>
+  {% else %}
+  <div class="v-muted" style="padding:6px 0">Aucune pour le moment.</div>
+  {% endfor %}
+  <form method="post" action="/v/profil/indisponibilites" style="margin-top:12px">
+    <label class="v-label" for="u-start">Du</label>
+    <input class="v-input" id="u-start" name="start_date" type="date" required>
+    <label class="v-label" for="u-end">Au (si plusieurs jours)</label>
+    <input class="v-input" id="u-end" name="end_date" type="date">
+    <label class="v-label" for="u-reason">Motif (facultatif)</label>
+    <input class="v-input" id="u-reason" name="reason" type="text" maxlength="255" placeholder="ex : examens, voyage">
+    <button type="submit" class="v-btn v-btn--secondary" style="margin-top:12px"><span aria-hidden="true">➕</span> Ajouter</button>
+  </form>
+</div>
+
+<div class="v-section">Mon mot de passe</div>
+<details class="v-card">
+  <summary class="v-summary">🔑 Changer mon mot de passe</summary>
+  <form method="post" action="/v/profil/mot-de-passe" style="margin-top:8px">
+    <label class="v-label" for="pw-cur">Mot de passe actuel</label>
+    <input class="v-input" id="pw-cur" name="current_password" type="password" required autocomplete="current-password">
+    <label class="v-label" for="pw-new">Nouveau mot de passe (8 caractères minimum)</label>
+    <input class="v-input" id="pw-new" name="new_password" type="password" required minlength="8" autocomplete="new-password">
+    <label class="v-label" for="pw-conf">Retape le nouveau</label>
+    <input class="v-input" id="pw-conf" name="confirm_password" type="password" required minlength="8" autocomplete="new-password">
+    <button type="submit" class="v-btn v-btn--primary" style="margin-top:14px">Changer mon mot de passe</button>
+  </form>
+</details>
+
+<div class="v-section">Mes données</div>
+<div class="v-card">
+  <div class="v-muted">Ce que l'organisation garde sur toi, pourquoi, et comment demander à tout effacer.</div>
+  <a class="v-btn v-btn--secondary" href="/confidentialite" style="margin-top:10px"><span aria-hidden="true">🔒</span> Lire la confidentialité</a>
+</div>
+
+<form method="post" action="/logout" style="margin-top:16px">
+  <button type="submit" class="v-btn v-btn--ghost">Me déconnecter</button>
+</form>
+{% endblock %}

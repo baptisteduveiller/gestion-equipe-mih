@@ -102,3 +102,16 @@ a.v-card { display: block; text-decoration: none; color: inherit; }
 .v-textarea { display: block; width: 100%; margin-top: 12px; border: 2px solid var(--mih-line); border-radius: 16px; padding: 12px 14px; font: inherit; font-size: 17px; color: var(--mih-ink); background: #fff; resize: vertical; min-height: 110px; }
 .v-textarea:focus { outline: none; border-color: var(--mih-pink); }
 [hidden] { display: none !important; }
+
+/* Profil et texte de confidentialité */
+.v-label { display: block; font-size: var(--mih-text-small); font-weight: 700; color: var(--mih-ink-soft); margin: 12px 0 4px; }
+.v-input { display: block; width: 100%; min-height: 48px; border: 2px solid var(--mih-line); border-radius: 14px; padding: 10px 14px; font: inherit; font-size: 17px; color: var(--mih-ink); background: #fff; }
+.v-input:focus { outline: none; border-color: var(--mih-pink); }
+.v-input--readonly { background: var(--mih-cream); color: var(--mih-ink-soft); display: flex; align-items: center; overflow-wrap: anywhere; }
+.v-link-btn { white-space: nowrap; background: transparent; border: 0; font: inherit; font-size: var(--mih-text-small); font-weight: 700; color: var(--mih-pink-dark); cursor: pointer; padding: 8px 4px; min-height: 44px; }
+.v-summary { font-weight: 700; cursor: pointer; min-height: 32px; }
+.v-prose p { margin: 0 0 8px; }
+.v-prose p:last-child { margin-bottom: 0; }
+.v-prose ul { margin: 0; padding-left: 20px; }
+.v-prose li { margin-bottom: 6px; }
+.v-prose a { color: var(--mih-pink-dark); font-weight: 700; }

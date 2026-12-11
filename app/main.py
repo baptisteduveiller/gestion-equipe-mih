@@ -36,6 +36,10 @@ def on_startup():
         _recompute_all_projects(db)
     finally:
         db.close()
+    # Sauvegardes automatiques de nuit vers le Drive (inactives sans les variables GOOGLE_*)
+    import threading
+    from app.services import drive as drive_service
+    threading.Thread(target=drive_service.backup_loop, daemon=True).start()
 
 
 def _recompute_all_projects(db) -> None:

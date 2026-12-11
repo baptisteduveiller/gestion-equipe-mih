@@ -71,6 +71,15 @@ GOOGLE_REFRESH_TOKEN = os.environ.get("GOOGLE_REFRESH_TOKEN", "").strip()
 # Dossier du Drive qui contiendra un dossier par édition (identifiant visible
 # dans l'adresse du dossier). Vide = à la racine du Drive.
 DRIVE_ROOT_FOLDER_ID = os.environ.get("DRIVE_ROOT_FOLDER_ID", "").strip()
+# Sauvegardes automatiques de nuit. Décision de Baptiste : elles partent dans son
+# Drive PERSONNEL, pour que personne côté festival (organisateurs, ni même le
+# compte du festival) ne puisse les toucher. Pour cela, une 2e autorisation Google
+# est donnée avec son compte, limitée aux seuls fichiers que l'application y crée
+# (portée « drive.file »). Sans ce jeton, les sauvegardes vont dans un dossier
+# « MIH – Sauvegardes » du Drive du festival (moins protégé). On garde les
+# BACKUP_KEEP dernières copies.
+BACKUP_GOOGLE_REFRESH_TOKEN = os.environ.get("BACKUP_GOOGLE_REFRESH_TOKEN", "").strip()
+BACKUP_KEEP = int(os.environ.get("BACKUP_KEEP", "30"))
 
 # Organisateurs à préencoder au premier démarrage
 INITIAL_ORGANIZERS = [

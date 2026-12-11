@@ -10,7 +10,7 @@ from app.models.project import Project
 from app.models.task import Task
 from app.models.user import User
 from app.services import drive
-from app.services.auth import require_user
+from app.services.auth import require_admin, require_user
 from app.services.current_project import get_current_project
 
 router = APIRouter()
@@ -45,3 +45,21 @@ def task_drive(task_id: int, db: Session = Depends(get_db), user: User = Depends
     except Exception:
         db.rollback()
         return {"enabled": True, "error": "Le Drive ne répond pas pour le moment. Réessaie dans un instant."}
+
+
+@router.get("/api/backup/drive")
+def backup_drive_status(user: User = Depends(require_user)):
+    return {"enabled": drive.backup_enabled(), "target": drive.backup_target(), "state": drive.backup_state(), "keep": drive.config.BACKUP_KEEP}
+
+
+@router.post("/api/backup/drive/run")
+def backup_drive_run(user: User = Depends(require_admin)):
+    """Lance une sauvegarde vers le Drive tout de suite (administrateurs)."""
+    if not drive.backup_enabled():
+        raise HTTPException(400, "Le Drive n'est pas encore branché.")
+    try:
+        return {"ok": True, "state": drive.run_backup_to_drive()}
+    except drive.DriveError as e:
+        raise HTTPException(502, str(e))
+    except Exception:
+        raise HTTPException(502, "La sauvegarde vers le Drive a échoué. Réessaie dans un instant.")

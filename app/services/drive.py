@@ -9,9 +9,14 @@ festival (jeton de rafraîchissement dans les variables d'environnement). Sans
 ces variables, tout est inactif et l'application fonctionne comme avant.
 """
 
+import json
 import logging
+import shutil
+import tempfile
 import threading
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 
 import requests
 
@@ -23,7 +28,7 @@ log = logging.getLogger("drive")
 API = "https://www.googleapis.com/drive/v3"
 FOLDER = "application/vnd.google-apps.folder"
 _lock = threading.RLock()
-_token = {"value": None, "expires": 0.0}
+_tokens: dict[str, dict] = {}  # jetons d'accès en cache, par jeton de rafraîchissement
 
 # Avancement de la synchronisation complète (une seule à la fois)
 sync_state = {"state": "idle", "done": 0, "total": 0, "error": None}
@@ -41,24 +46,36 @@ def folder_url(folder_id: str) -> str:
     return f"https://drive.google.com/drive/folders/{folder_id}"
 
 
-def _access_token() -> str:
-    if _token["value"] and time.time() < _token["expires"] - 60:
-        return _token["value"]
+def backup_enabled() -> bool:
+    """Les sauvegardes ont besoin du client Google et d'un jeton (le jeton
+    « sauvegardes » du Drive personnel, ou à défaut celui du festival)."""
+    return bool(config.GOOGLE_CLIENT_ID and config.GOOGLE_CLIENT_SECRET
+                and (config.BACKUP_GOOGLE_REFRESH_TOKEN or config.GOOGLE_REFRESH_TOKEN))
+
+
+def backup_target() -> str:
+    return "personal" if config.BACKUP_GOOGLE_REFRESH_TOKEN else "festival"
+
+
+def _access_token(backup: bool = False) -> str:
+    refresh = (config.BACKUP_GOOGLE_REFRESH_TOKEN or config.GOOGLE_REFRESH_TOKEN) if backup else config.GOOGLE_REFRESH_TOKEN
+    cached = _tokens.get(refresh)
+    if cached and time.time() < cached["expires"] - 60:
+        return cached["value"]
     r = requests.post("https://oauth2.googleapis.com/token", data={
         "client_id": config.GOOGLE_CLIENT_ID, "client_secret": config.GOOGLE_CLIENT_SECRET,
-        "refresh_token": config.GOOGLE_REFRESH_TOKEN, "grant_type": "refresh_token",
+        "refresh_token": refresh, "grant_type": "refresh_token",
     }, timeout=20)
     if r.status_code != 200:
         raise DriveError("L'autorisation du Drive n'est plus valable (à renouveler).")
     data = r.json()
-    _token["value"] = data["access_token"]
-    _token["expires"] = time.time() + int(data.get("expires_in", 3600))
-    return _token["value"]
+    _tokens[refresh] = {"value": data["access_token"], "expires": time.time() + int(data.get("expires_in", 3600))}
+    return _tokens[refresh]["value"]
 
 
-def _request(method: str, path: str, **kw):
+def _request(method: str, path: str, backup: bool = False, **kw):
     """Appel à l'API Drive. Remplaçable dans les tests."""
-    headers = {"Authorization": f"Bearer {_access_token()}"}
+    headers = {"Authorization": f"Bearer {_access_token(backup)}"}
     r = requests.request(method, API + path, headers=headers, timeout=30, **kw)
     if r.status_code == 404:
         return None
@@ -229,3 +246,126 @@ def task_documents(db, task) -> dict:
         "modified": f.get("modifiedTime"),
     } for f in res.get("files", [])]
     return {"folder_url": folder_url(fid), "files": files}
+
+
+# ---- Sauvegardes automatiques vers le Drive ----
+
+BACKUP_PREFIX = "MIH_sauvegarde_"
+BACKUP_STATE_FILE = config.DATA_DIR / "drive_backup.json"
+BACKUP_FOLDER_NAME = "MIH – Sauvegardes"
+_backup_lock = threading.Lock()
+
+
+def backup_state() -> dict:
+    try:
+        return json.loads(BACKUP_STATE_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _save_backup_state(**changes) -> None:
+    state = backup_state()
+    state.update(changes)
+    BACKUP_STATE_FILE.write_text(json.dumps(state), encoding="utf-8")
+
+
+def _upload_file(name: str, parent_id: str, path: Path) -> str:
+    """Envoie un fichier dans le Drive (envoi en une fois, depuis le disque)."""
+    headers = {"Authorization": f"Bearer {_access_token(True)}", "Content-Type": "application/json; charset=UTF-8"}
+    init = requests.post(
+        "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id",
+        headers=headers, json={"name": name, "parents": [parent_id]}, timeout=30,
+    )
+    if init.status_code >= 400 or "Location" not in init.headers:
+        raise DriveError(f"Le Drive a refusé l'envoi ({init.status_code}).")
+    with open(path, "rb") as fh:
+        up = requests.put(init.headers["Location"], data=fh, headers={"Content-Length": str(path.stat().st_size)}, timeout=600)
+    if up.status_code >= 400:
+        raise DriveError(f"L'envoi vers le Drive a échoué ({up.status_code}).")
+    return up.json()["id"]
+
+
+def _backup_folder() -> str:
+    """Dossier « MIH – Sauvegardes », créé à la racine du Drive (jamais dans le
+    dossier partagé avec les organisateurs)."""
+    fid = backup_state().get("folder_id")
+    if fid:
+        meta = _request("GET", f"/files/{fid}", backup=True, params={"fields": "id,trashed"})
+        if meta and not meta.get("trashed"):
+            return fid
+    found = _request("GET", "/files", backup=True, params={
+        "q": f"name = '{_q(BACKUP_FOLDER_NAME)}' and mimeType = '{FOLDER}' and trashed = false",
+        "fields": "files(id)", "pageSize": 1,
+    })
+    if found and found.get("files"):
+        fid = found["files"][0]["id"]
+    else:
+        fid = _request("POST", "/files", backup=True, params={"fields": "id"}, json={"name": BACKUP_FOLDER_NAME, "mimeType": FOLDER})["id"]
+    _save_backup_state(folder_id=fid)
+    return fid
+
+
+def run_backup_to_drive() -> dict:
+    """Crée une sauvegarde complète (base + photos), l'envoie dans le Drive et
+    met à la corbeille les copies au-delà des BACKUP_KEEP dernières (elles
+    restent récupérables 30 jours dans la corbeille du Drive)."""
+    from app.routers.backup import build_backup_zip
+    if not backup_enabled():
+        raise DriveError("Le Drive n'est pas encore branché.")
+    if not _backup_lock.acquire(blocking=False):
+        raise DriveError("Une sauvegarde est déjà en cours.")
+    work_dir = Path(tempfile.mkdtemp(prefix="mih_drive_backup_"))
+    now = datetime.now(timezone.utc).isoformat()
+    try:
+        _save_backup_state(last_attempt_at=now)
+        folder = _backup_folder()
+        from app.services.timeutil import brussels_now
+        name = f"{BACKUP_PREFIX}{brussels_now().strftime('%Y-%m-%d_%H%M')}.zip"
+        zip_path = build_backup_zip(work_dir)
+        size = zip_path.stat().st_size
+        _upload_file(name, folder, zip_path)
+        listing = _request("GET", "/files", backup=True, params={
+            "q": f"'{folder}' in parents and trashed = false and name contains '{BACKUP_PREFIX}'",
+            "fields": "files(id,name,createdTime)", "orderBy": "createdTime desc", "pageSize": 200,
+        }) or {}
+        files = [f for f in listing.get("files", []) if f["name"].startswith(BACKUP_PREFIX)]
+        for old in files[config.BACKUP_KEEP:]:
+            _request("PATCH", f"/files/{old['id']}", backup=True, json={"trashed": True})
+        _save_backup_state(last_ok_at=now, last_name=name, last_size=size, count=min(len(files), config.BACKUP_KEEP), last_error=None)
+        return backup_state()
+    except Exception as e:
+        _save_backup_state(last_error=str(e) if isinstance(e, DriveError) else "La sauvegarde vers le Drive a échoué.")
+        log.warning("Drive: sauvegarde échouée (%s)", e)
+        raise
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+        _backup_lock.release()
+
+
+def _backup_due() -> bool:
+    from app.services.timeutil import brussels_now
+    st = backup_state()
+    now = datetime.now(timezone.utc)
+
+    def age_hours(key):
+        v = st.get(key)
+        return (now - datetime.fromisoformat(v)).total_seconds() / 3600 if v else None
+
+    last_ok, last_try = age_hours("last_ok_at"), age_hours("last_attempt_at")
+    if last_try is not None and last_try < 1:
+        return False  # pas plus d'un essai par heure
+    if last_ok is None:
+        return True  # jamais sauvegardé : on le fait dès que le Drive est branché
+    return last_ok >= 20 and 2 <= brussels_now().hour < 6  # une fois par nuit
+
+
+def backup_loop() -> None:
+    """Boucle de fond : vérifie toutes les 10 minutes si une sauvegarde est due."""
+    time.sleep(120)
+    while True:
+        try:
+            if backup_enabled() and _backup_due():
+                run_backup_to_drive()
+        except Exception:
+            pass  # déjà journalisé ; on réessaiera plus tard
+        time.sleep(600)

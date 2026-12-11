@@ -42,9 +42,8 @@ def backup_page(request: Request, user: User = Depends(require_user), project: P
     )
 
 
-@router.get("/backup/download")
-def download_backup(background: BackgroundTasks, user: User = Depends(require_user), project: Project = Depends(get_current_project)):
-    work_dir = Path(tempfile.mkdtemp(prefix="mih_backup_"))
+def build_backup_zip(work_dir: Path) -> Path:
+    """Crée le .zip de sauvegarde (base + photos) dans `work_dir` et le retourne."""
     db_copy = work_dir / "app.db"
 
     # Utilise l'API de backup SQLite pour obtenir une copie cohérente même
@@ -64,7 +63,13 @@ def download_backup(background: BackgroundTasks, user: User = Depends(require_us
                 if photo.is_file():
                     archive.write(photo, f"uploads/reports/{photo.name}")
         archive.writestr("LISEZ-MOI.txt", README)
+    return zip_path
 
+
+@router.get("/backup/download")
+def download_backup(background: BackgroundTasks, user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    work_dir = Path(tempfile.mkdtemp(prefix="mih_backup_"))
+    zip_path = build_backup_zip(work_dir)
     background.add_task(shutil.rmtree, work_dir, ignore_errors=True)  # nettoyage après l'envoi
     date_part = datetime.now().strftime("%Y-%m-%d")
     return FileResponse(

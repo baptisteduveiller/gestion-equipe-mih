@@ -22,16 +22,21 @@ import webbrowser
 import requests
 
 PORT = 8766
-SCOPE = "https://www.googleapis.com/auth/drive"
+SCOPE_PLANNING = "https://www.googleapis.com/auth/drive"            # dossiers du planning (Drive du festival)
+SCOPE_BACKUP = "https://www.googleapis.com/auth/drive.file"        # sauvegardes : seulement les fichiers créés par l'application
 
 
 def main():
+    print("Que veux-tu autoriser ?")
+    print("  1 = les dossiers du planning (à faire avec le compte du FESTIVAL)")
+    print("  2 = les sauvegardes de nuit (à faire avec le Drive PERSONNEL de Baptiste)")
+    backup = input("Choix (1 ou 2) : ").strip() == "2"
     client_id = input("ID client Google : ").strip()
     client_secret = input("Code secret du client Google : ").strip()
     redirect = f"http://127.0.0.1:{PORT}/"
     url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
         "client_id": client_id, "redirect_uri": redirect, "response_type": "code",
-        "scope": SCOPE, "access_type": "offline", "prompt": "consent",
+        "scope": SCOPE_BACKUP if backup else SCOPE_PLANNING, "access_type": "offline", "prompt": "consent",
     })
     result = {}
 
@@ -64,9 +69,13 @@ def main():
     if "refresh_token" not in data:
         raise SystemExit(f"Google n'a pas donné de jeton : {data.get('error_description') or data}")
     print("\nÀ saisir dans Render > Environment (jamais dans un message ni un fichier) :\n")
-    print(f"GOOGLE_CLIENT_ID      = {client_id}")
-    print(f"GOOGLE_CLIENT_SECRET  = {client_secret}")
-    print(f"GOOGLE_REFRESH_TOKEN  = {data['refresh_token']}")
+    if backup:
+        print(f"BACKUP_GOOGLE_REFRESH_TOKEN = {data['refresh_token']}")
+        print("(GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET restent ceux déjà saisis : même client.)")
+    else:
+        print(f"GOOGLE_CLIENT_ID      = {client_id}")
+        print(f"GOOGLE_CLIENT_SECRET  = {client_secret}")
+        print(f"GOOGLE_REFRESH_TOKEN  = {data['refresh_token']}")
 
 
 if __name__ == "__main__":

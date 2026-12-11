@@ -10,4 +10,43 @@
   de chaque édition.</p>
   <a href="/backup/download" class="btn">⬇️ Télécharger la sauvegarde (.zip)</a>
 </div>
+
+<div class="card" style="max-width:500px" id="drive-backup-card">
+  <strong>☁️ Sauvegarde automatique dans le Drive</strong>
+  <p class="muted" id="drive-backup-text">Un petit instant…</p>
+  {% if user.is_admin %}
+  <button type="button" class="secondary hidden" id="drive-backup-run">Sauvegarder maintenant</button>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function fmtBackup(iso) { return new Date(iso).toLocaleString("fr-BE", { dateStyle: "long", timeStyle: "short" }); }
+async function loadDriveBackup() {
+  const text = document.getElementById("drive-backup-text");
+  const btn = document.getElementById("drive-backup-run");
+  let d;
+  try { d = await apiFetch("/api/backup/drive"); } catch (e) { text.textContent = ""; return; }
+  if (!d.enabled) {
+    text.textContent = "Pas encore branchée. Une fois l'autorisation donnée, une copie complète partira chaque nuit dans un dossier privé que les organisateurs ne voient pas.";
+    return;
+  }
+  const s = d.state || {};
+  const where = d.target === "personal" ? "dans le Drive personnel de Baptiste" : "dans le Drive du festival";
+  let msg = s.last_ok_at ? `Dernière sauvegarde : ${fmtBackup(s.last_ok_at)} (${Math.round((s.last_size || 0) / 1024)} Ko), ${where}. Les ${d.keep} dernières copies sont conservées.`
+    : "Aucune sauvegarde envoyée pour l'instant : la première partira dans quelques minutes.";
+  if (s.last_error) msg += ` Dernier souci : ${s.last_error}`;
+  text.textContent = msg;
+  if (btn) btn.classList.remove("hidden");
+}
+const runBtn = document.getElementById("drive-backup-run");
+if (runBtn) runBtn.addEventListener("click", async () => {
+  runBtn.disabled = true; runBtn.textContent = "Sauvegarde en cours…";
+  try { await apiFetch("/api/backup/drive/run", { method: "POST" }); showToast("☁️ Sauvegarde envoyée dans le Drive."); }
+  catch (e) { showToast(e.message); }
+  runBtn.disabled = false; runBtn.textContent = "Sauvegarder maintenant";
+  loadDriveBackup();
+});
+loadDriveBackup();
+</script>
 {% endblock %}

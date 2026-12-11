@@ -4,7 +4,7 @@ Ton volontairement chaleureux (décision de Baptiste) : pas de « retard », pas
 d'alerte rouge, on met en avant ce qu'il y a de nouveau et de positif.
 """
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
@@ -19,28 +19,14 @@ from app.models.user import User
 from app.models.volunteer import VolunteerApplication
 from app.services.auth import require_user
 from app.services.current_project import get_current_project
+from app.services.timeutil import brussels_now
 from app.templating import templates
 
 router = APIRouter()
 
 
-def _last_sunday(year: int, month: int) -> date:
-    d = date(year, month + 1, 1) - timedelta(days=1) if month < 12 else date(year, 12, 31)
-    return d - timedelta(days=(d.weekday() + 1) % 7)
-
-
-def _brussels_hour() -> int:
-    """Heure à Bruxelles sans base de fuseaux horaires (UTC+1, UTC+2 du dernier
-    dimanche de mars au dernier dimanche d'octobre)."""
-    now = datetime.now(timezone.utc)
-    summer_start = datetime.combine(_last_sunday(now.year, 3), datetime.min.time(), tzinfo=timezone.utc) + timedelta(hours=1)
-    summer_end = datetime.combine(_last_sunday(now.year, 10), datetime.min.time(), tzinfo=timezone.utc) + timedelta(hours=1)
-    offset = 2 if summer_start <= now < summer_end else 1
-    return (now + timedelta(hours=offset)).hour
-
-
 def _greeting() -> str:
-    hour = _brussels_hour()
+    hour = brussels_now().hour
     if hour < 5 or hour >= 19:
         return "Bonsoir"
     if hour < 12:

@@ -54,3 +54,39 @@ depuis le Drive (clic droit → Partager).
 Si Google retire l'autorisation (mot de passe du compte changé, accès révoqué),
 l'application continue de fonctionner sans le Drive ; relancer l'étape 2 et
 remplacer `GOOGLE_REFRESH_TOKEN`.
+
+---
+
+# Sauvegardes de nuit dans TON Drive personnel (recommandé)
+
+Chaque nuit (entre 2 h et 6 h), l'application envoie une copie complète (base de
+données + photos) dans un dossier « MIH – Sauvegardes ». On garde les 30
+dernières ; les plus anciennes vont à la corbeille du Drive (récupérables 30 jours).
+
+Pourquoi ton Drive personnel : personne côté festival (organisateurs, ni même le
+compte du festival) ne peut y toucher. Cette 2e autorisation est limitée aux
+seuls fichiers que l'application y crée : elle ne voit rien d'autre dans ton Drive.
+
+1. Même « ID client » que ci-dessus (rien de nouveau à créer chez Google).
+2. Lancer à nouveau l'outil et choisir **2** :
+
+```powershell
+venv\Scripts\python.exe tools\drive_authorize.py
+```
+
+   Connecte-toi avec **ton compte personnel**. Google affichera « application non
+   vérifiée » : **Paramètres avancés → Accéder à MIH Gestion**.
+3. Copier la ligne affichée dans Render → Environment :
+
+| Variable | Valeur |
+|---|---|
+| `BACKUP_GOOGLE_REFRESH_TOKEN` | affichée par le script (choix 2) |
+| `BACKUP_KEEP` | (facultatif) nombre de copies gardées, 30 par défaut |
+
+`GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` doivent aussi être saisis (mêmes
+valeurs que pour les dossiers du planning). La première sauvegarde part quelques
+minutes après le redémarrage. Le bouton « Sauvegarder maintenant » (administrateurs)
+et l'état de la dernière copie sont sur la page **Sauvegarde** de l'application.
+
+Si `BACKUP_GOOGLE_REFRESH_TOKEN` est absent mais que le Drive du festival est
+branché, les sauvegardes vont dans un dossier du Drive du festival (moins protégé).

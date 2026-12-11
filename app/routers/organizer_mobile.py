@@ -83,3 +83,11 @@ def organizer_tasks(request: Request, user: User = Depends(require_user), projec
     return templates.TemplateResponse("organizer/tasks.html", {
         "request": request, "user": user, "project": project, "active": "tasks",
     })
+
+
+@router.get("/m/signalements", response_class=HTMLResponse)
+def organizer_reports(request: Request, user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    """Messages et photos des bénévoles, version téléphone."""
+    return templates.TemplateResponse("organizer/reports.html", {
+        "request": request, "user": user, "project": project, "active": "reports",
+    })

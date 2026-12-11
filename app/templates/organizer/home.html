@@ -12,7 +12,7 @@
 <div class="v-card">
   <span class="v-chip">Du nouveau pour toi</span>
   {% if new_reports %}
-  <a class="v-news" href="/signalements"><span aria-hidden="true">📸</span> {{ new_reports }} {{ 'message ou photo des bénévoles' if new_reports == 1 else 'messages ou photos des bénévoles' }}</a>
+  <a class="v-news" href="/m/signalements"><span aria-hidden="true">📸</span> {{ new_reports }} {{ 'message ou photo des bénévoles' if new_reports == 1 else 'messages ou photos des bénévoles' }}</a>
   {% endif %}
   {% if new_applications %}
   <a class="v-news" href="/ressources"><span aria-hidden="true">🙋</span> {{ new_applications }} {{ 'personne a' if new_applications == 1 else 'personnes ont' }} envie de donner un coup de main</a>
@@ -30,7 +30,7 @@
 <div class="v-tiles">
   <a class="v-tile" href="/m/taches"><span class="v-ico" aria-hidden="true">✅</span>Mes tâches<small>Où tu en es</small></a>
   <a class="v-tile" href="/chat"><span class="v-ico" aria-hidden="true">💬</span>Chat<small>Discuter avec l'équipe</small></a>
-  <a class="v-tile" href="/signalements"><span class="v-ico" aria-hidden="true">📸</span>Signalements<small>Photos des bénévoles</small></a>
+  <a class="v-tile" href="/m/signalements"><span class="v-ico" aria-hidden="true">📸</span>Signalements<small>Photos des bénévoles</small></a>
   <a class="v-tile" href="/ressources"><span class="v-ico" aria-hidden="true">👥</span>Bénévoles<small>Les fiches et candidatures</small></a>
 </div>
 <form method="post" action="/logout" style="margin-top:14px">
@@ -44,7 +44,7 @@
     <a href="/m" class="active"><span class="v-ico" aria-hidden="true">🏠</span>Accueil</a>
     <a href="/m/taches"><span class="v-ico" aria-hidden="true">✅</span>Tâches</a>
     <a href="/chat"><span class="v-ico" aria-hidden="true">💬</span>Chat</a>
-    <a href="/signalements"><span class="v-ico" aria-hidden="true">📸</span>Signalements</a>
+    <a href="/m/signalements"><span class="v-ico" aria-hidden="true">📸</span>Signalements</a>
   </div>
 </nav>
 {% endblock %}

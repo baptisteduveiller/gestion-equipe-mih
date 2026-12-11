@@ -135,3 +135,5 @@ a.v-card { display: block; text-decoration: none; color: inherit; }
 .m-step.active { border-color: var(--mih-pink); color: var(--mih-pink-dark); }
 .m-step--done { background: var(--mih-pink); border-color: var(--mih-pink); color: #fff; }
 .m-done { text-align: center; font-weight: 700; margin-top: 14px; }
+
+.r-new { border: 2px solid var(--mih-pink); }

@@ -1,0 +1,24 @@
+{% extends "volunteer/base.html" %}
+{% block title %}Signalements · Made in Hautrage{% endblock %}
+{% block header %}
+<header class="v-header v-header--compact">
+  <a class="v-back" href="/m">← Accueil</a>
+  <h1>Messages des bénévoles</h1>
+</header>
+{% endblock %}
+{% block content %}
+<div id="m-reports"><div class="v-card v-muted">Un petit instant…</div></div>
+{% endblock %}
+{% block nav %}
+<nav class="v-nav" aria-label="Navigation">
+  <div class="v-nav-inner">
+    <a href="/m"><span class="v-ico" aria-hidden="true">🏠</span>Accueil</a>
+    <a href="/m/taches"><span class="v-ico" aria-hidden="true">✅</span>Tâches</a>
+    <a href="/chat"><span class="v-ico" aria-hidden="true">💬</span>Chat</a>
+    <a href="/m/signalements" class="active"><span class="v-ico" aria-hidden="true">📸</span>Signalements</a>
+  </div>
+</nav>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/organizer-reports.js?v={{ ASSET_V }}"></script>
+{% endblock %}

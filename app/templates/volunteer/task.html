@@ -1,0 +1,59 @@
+{% extends "volunteer/base.html" %}
+{% block title %}{{ task.name }} · Made in Hautrage{% endblock %}
+{% block header %}
+<header class="v-header v-header--compact">
+  <a class="v-back" href="/v/creneaux">← Mes créneaux</a>
+  <h1>{{ task.name }}</h1>
+</header>
+{% endblock %}
+{% block content %}
+<div class="v-card">
+  <span class="v-chip">Ton créneau</span>
+  <div class="v-date">{{ shift.date_label }}</div>
+  <div class="v-hours">{{ shift.hours }}</div>
+</div>
+
+<div class="v-card">
+  <div style="font-weight:700;margin-bottom:4px">Ton responsable</div>
+  {% for r in responsibles %}
+  <div class="v-row">
+    <span>👤 {{ r.name }}</span>
+    {% if r.phone %}<a href="tel:{{ r.phone }}">📞 Appeler</a>{% endif %}
+  </div>
+  {% else %}
+  <div class="v-muted">Pas encore de responsable désigné.</div>
+  {% endfor %}
+</div>
+
+<div class="v-card">
+  <div style="font-weight:700;margin-bottom:4px">Avec toi sur cette tâche</div>
+  {% for c in colleagues %}
+  <div class="v-row"><span>👥 {{ c.name }} <span class="v-muted">· {{ c.role }}</span></span><span class="v-muted">{{ c.hours }}</span></div>
+  {% else %}
+  <div class="v-muted">Tu es seul(e) sur cette tâche pour l'instant.</div>
+  {% endfor %}
+</div>
+
+{% if before or after or parent_name %}
+<div class="v-card">
+  <div style="font-weight:700;margin-bottom:4px">Liée à</div>
+  {% if parent_name %}<div class="v-row"><span class="v-muted">Fait partie de</span><span>{{ parent_name }}</span></div>{% endif %}
+  {% for n in before %}<div class="v-row"><span class="v-muted">Avant</span><span>{{ n }}</span></div>{% endfor %}
+  {% for n in after %}<div class="v-row"><span class="v-muted">Après</span><span>{{ n }}</span></div>{% endfor %}
+</div>
+{% endif %}
+
+<div class="v-card" id="chat">
+  <div style="font-weight:700;margin-bottom:6px">💬 Discussion de la tâche</div>
+  <div class="v-chat" id="v-chat-messages" aria-live="polite"></div>
+  <form class="v-chat-form" id="v-chat-form" autocomplete="off">
+    <input type="text" id="v-chat-input" placeholder="Écris un message" maxlength="2000" aria-label="Ton message">
+    <button type="submit" class="v-btn v-btn--primary"><span aria-hidden="true">➤</span> Envoyer</button>
+  </form>
+</div>
+{% endblock %}
+{% block nav %}{% endblock %}
+{% block scripts %}
+<script>window.TASK_ID = {{ task.id }}; window.CURRENT_USER_ID = {{ user.id }};</script>
+<script src="/static/js/volunteer-chat.js?v={{ ASSET_V }}"></script>
+{% endblock %}

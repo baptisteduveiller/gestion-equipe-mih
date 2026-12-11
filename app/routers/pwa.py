@@ -7,7 +7,7 @@ from app.config import BASE_DIR
 from app.database import get_db
 from app.models.push import PushSubscription
 from app.models.user import User
-from app.services.auth import require_user
+from app.services.auth import require_member
 from app.services.push import get_vapid_public_key
 
 router = APIRouter()
@@ -50,7 +50,7 @@ class PushSubscribePayload(BaseModel):
 
 
 @router.post("/api/push/subscribe")
-def subscribe(payload: PushSubscribePayload, db: Session = Depends(get_db), user: User = Depends(require_user)):
+def subscribe(payload: PushSubscribePayload, db: Session = Depends(get_db), user: User = Depends(require_member)):
     existing = db.query(PushSubscription).filter(PushSubscription.endpoint == payload.endpoint).first()
     if not existing:
         db.add(PushSubscription(

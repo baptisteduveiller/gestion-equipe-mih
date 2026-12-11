@@ -1,0 +1,34 @@
+{% extends "volunteer/base.html" %}
+{% block title %}Accueil · Made in Hautrage{% endblock %}
+{% block header %}
+<header class="v-header">
+  <small>Bienvenue</small>
+  <h1>Salut {{ first_name }} !</h1>
+  <small style="margin-top:4px">Prêt pour le festival ?</small>
+</header>
+{% endblock %}
+{% block content %}
+{% if next_shift %}
+<div class="v-card">
+  <span class="v-chip">Ton prochain créneau</span>
+  <div class="v-date">{{ next_shift.date_label }}</div>
+  <div class="v-hours">{{ next_shift.hours }}</div>
+  <div class="v-line">📍 {{ next_shift.task_name }}</div>
+  {% if next_shift.responsibles %}<div class="v-line">👤 {{ next_shift.responsibles | join(', ') }}, responsable</div>{% endif %}
+</div>
+<a class="v-btn v-btn--primary" href="/v/tache/{{ next_shift.task_id }}#chat">
+  <span aria-hidden="true">💬</span> Discuter de ma tâche{% if unread %}<span class="v-dot" title="Nouveaux messages"></span>{% endif %}
+</a>
+{% else %}
+<div class="v-card">
+  <span class="v-chip">Pas encore de créneau</span>
+  <div class="v-line" style="margin-top:10px">Les organisateurs ne t'ont pas encore affecté à une tâche. Reviens bientôt !</div>
+</div>
+{% endif %}
+<div class="v-tiles">
+  <a class="v-tile" href="/v/creneaux"><span class="v-ico" aria-hidden="true">📅</span>Mes créneaux<small>{{ shift_count }} à venir</small></a>
+</div>
+<form method="post" action="/logout" style="margin-top:22px">
+  <button type="submit" class="v-btn v-btn--ghost">Me déconnecter</button>
+</form>
+{% endblock %}

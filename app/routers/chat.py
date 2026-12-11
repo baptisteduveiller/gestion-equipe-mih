@@ -168,11 +168,73 @@ def mark_mention_read(mention_id: int, db: Session = Depends(get_db), user: User
     return {"ok": True}
 
 
+async def publish_message(db, project: Project, author: User, task_id: int | None, content: str) -> None:
+    """Enregistre un message, le diffuse (organisateurs du projet + bénévoles
+    connectés à la tâche) et envoie les notifications. Utilisé par le chat des
+    organisateurs ET par celui des bénévoles (qui ne peuvent écrire que dans
+    les tâches qui leur sont affectées : vérifié avant l'appel)."""
+    task = db.get(Task, task_id) if task_id else None
+    message = ChatMessage(project_id=project.id, task_id=task_id, user_id=author.id, content=content)
+    db.add(message)
+    db.flush()
+
+    if author.role == "volunteer" and task:
+        # Un bénévole ne peut mentionner que les personnes de sa tâche.
+        candidates = [r.user for r in task.responsibles]
+        for a in task.assignments:
+            if a.volunteer_id:
+                u = db.query(User).filter(User.volunteer_id == a.volunteer_id).first()
+                if u:
+                    candidates.append(u)
+            elif a.user:
+                candidates.append(a.user)
+    else:
+        candidates = db.query(User).all()
+    mentioned_users = parse_mentions(content, [m for m in candidates if m.id != author.id])
+    for mentioned in mentioned_users:
+        db.add(Mention(message_id=message.id, mentioned_user_id=mentioned.id))
+    db.commit()
+    db.refresh(message)
+
+    await manager.broadcast(project.id, {"type": "message", "message": serialize_message(message)}, task_id=task_id)
+
+    task_label = f" (tâche : {task.name})" if task else ""
+    notified = set()
+    for mentioned in mentioned_users:
+        notified.add(mentioned.id)
+        link = f"/v/tache/{task_id}" if mentioned.role == "volunteer" and task_id else (f"/chat?task_id={task_id}" if task_id else "/chat")
+        send_push_to_user(db, mentioned.id, title=f"{author.name} vous a mentionné(e)", body=content[:120] + task_label, url=link)
+
+    # Messages d'une tâche : le bénévole prévient les responsables, un
+    # organisateur prévient les bénévoles affectés.
+    if task:
+        if author.role == "volunteer":
+            for r in task.responsibles:
+                if r.user_id not in notified and r.user_id != author.id:
+                    send_push_to_user(db, r.user_id, title=f"{author.name} · {task.name}", body=content[:120], url=f"/chat?task_id={task_id}")
+        else:
+            for a in task.assignments:
+                if not a.volunteer_id:
+                    continue
+                vu = db.query(User).filter(User.volunteer_id == a.volunteer_id).first()
+                if vu and vu.id not in notified and vu.id != author.id:
+                    send_push_to_user(db, vu.id, title=f"{author.name} · {task.name}", body=content[:120], url=f"/v/tache/{task_id}")
+
+
 @router.websocket("/ws/chat/{project_id}")
 async def chat_ws(websocket: WebSocket, project_id: int):
     user_id = websocket.session.get("user_id")
     if not user_id:
         await websocket.close(code=4401)
+        return
+    check_db = SessionLocal()
+    try:
+        who = check_db.get(User, user_id)
+        allowed = bool(who) and who.role != "volunteer"
+    finally:
+        check_db.close()
+    if not allowed:  # les bénévoles ont leur propre canal, limité à leurs tâches
+        await websocket.close(code=4403)
         return
 
     await manager.connect(project_id, websocket)
@@ -188,33 +250,9 @@ async def chat_ws(websocket: WebSocket, project_id: int):
             try:
                 project = db.get(Project, project_id)
                 user = db.get(User, user_id)
-                if not project or not user:
+                if not project or not user or user.role == "volunteer":
                     continue
-                message = ChatMessage(project_id=project_id, task_id=task_id, user_id=user_id, content=content)
-                db.add(message)
-                db.flush()
-
-                team_members = db.query(User).all()
-                mentioned_users = parse_mentions(content, [m for m in team_members if m.id != user_id])
-                for mentioned in mentioned_users:
-                    db.add(Mention(message_id=message.id, mentioned_user_id=mentioned.id))
-                db.commit()
-                db.refresh(message)
-
-                payload = serialize_message(message)
-                await manager.broadcast(project_id, {"type": "message", "message": payload})
-
-                for mentioned in mentioned_users:
-                    task_label = ""
-                    if task_id:
-                        task = db.get(Task, task_id)
-                        task_label = f" (tâche : {task.name})" if task else ""
-                    send_push_to_user(
-                        db, mentioned.id,
-                        title=f"{user.name} vous a mentionné(e)",
-                        body=content[:120] + task_label,
-                        url=f"/chat?task_id={task_id}" if task_id else "/chat",
-                    )
+                await publish_message(db, project, user, task_id, content)
             finally:
                 db.close()
     except WebSocketDisconnect:

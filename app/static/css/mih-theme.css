@@ -1,0 +1,97 @@
+/* Thème MIH (style « coloré »), utilisé par l'espace bénévole.
+   Toutes les couleurs, tailles et rayons sont ici : pour changer l'apparence,
+   on ne modifie que les variables de ce fichier. Deux couleurs de marque
+   (orange et rose, celles du logo), une seule police. */
+:root {
+  --mih-orange: #F37021;
+  --mih-pink: #ED1E79;
+  --mih-pink-dark: #C4115F;
+  --mih-pink-soft: #FDE3EE;
+  --mih-cream: #FFF3E8;
+  --mih-surface: #FFFFFF;
+  --mih-ink: #2A1A12;
+  --mih-ink-soft: #6B5A50;
+  --mih-line: #F0DDCF;
+
+  --mih-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mih-text: 17px;        /* texte courant */
+  --mih-text-small: 14px;  /* légendes, infos secondaires */
+  --mih-text-big: 22px;    /* titres */
+  --mih-text-huge: 34px;   /* horaires */
+  --mih-radius: 20px;
+  --mih-radius-pill: 999px;
+  --mih-tap: 56px;         /* hauteur minimale d'un bouton (doigt) */
+  --mih-gap: 12px;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body.v-body {
+  margin: 0; background: var(--mih-cream); color: var(--mih-ink);
+  font-family: var(--mih-font); font-size: var(--mih-text); line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+}
+.v-app { max-width: 520px; margin: 0 auto; min-height: 100vh; padding-bottom: 96px; position: relative; }
+
+/* En-tête orange */
+.v-header { background: var(--mih-orange); color: #fff; padding: 22px 18px 74px; }
+.v-header--compact { padding-bottom: 60px; }
+.v-header small { display: block; font-size: var(--mih-text-small); opacity: .95; }
+.v-header h1 { margin: 2px 0 0; font-size: 28px; line-height: 1.2; font-weight: 700; }
+.v-header .v-back { color: #fff; text-decoration: none; font-size: var(--mih-text-small); font-weight: 600; display: inline-block; margin-bottom: 10px; }
+
+.v-main { padding: 0 14px; margin-top: -52px; }
+
+/* Cartes */
+.v-card { background: var(--mih-surface); border-radius: var(--mih-radius); padding: 16px; margin-bottom: var(--mih-gap); }
+.v-chip { display: inline-block; background: var(--mih-pink-soft); color: var(--mih-pink-dark); font-size: 13px; font-weight: 700; padding: 4px 12px; border-radius: var(--mih-radius-pill); }
+.v-chip--ok { background: #E6F4EA; color: #17692F; }
+.v-date { font-size: 18px; font-weight: 700; margin-top: 8px; }
+.v-hours { font-size: var(--mih-text-huge); font-weight: 800; color: var(--mih-pink); line-height: 1.1; }
+.v-line { font-size: 16px; margin-top: 6px; }
+.v-muted { color: var(--mih-ink-soft); font-size: var(--mih-text-small); }
+.v-section { font-size: var(--mih-text-big); font-weight: 700; margin: 20px 4px 8px; }
+.v-main .v-section:first-child { margin-top: 8px; }
+
+/* Boutons : une icône + un mot, grande zone tactile */
+.v-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: var(--mih-tap);
+  border: 0; border-radius: var(--mih-radius-pill); font: inherit; font-size: 18px; font-weight: 700; text-decoration: none;
+  cursor: pointer; padding: 12px 18px; position: relative; }
+.v-btn--primary { background: var(--mih-pink); color: #fff; }
+.v-btn--primary:active { background: var(--mih-pink-dark); }
+.v-btn--ghost { background: transparent; color: var(--mih-ink-soft); font-size: var(--mih-text-small); min-height: 44px; font-weight: 600; }
+.v-dot { position: absolute; top: 10px; right: 18px; width: 14px; height: 14px; border-radius: 50%; background: var(--mih-orange); border: 2px solid #fff; }
+
+/* Tuiles */
+.v-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--mih-gap); margin-top: var(--mih-gap); }
+.v-tile { background: var(--mih-surface); border-radius: 18px; padding: 16px 8px; text-align: center; text-decoration: none; color: var(--mih-ink);
+  font-size: 16px; font-weight: 700; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.v-tile .v-ico { font-size: 30px; line-height: 1; }
+.v-tile small { font-size: 13px; font-weight: 500; color: var(--mih-ink-soft); }
+
+/* Listes */
+.v-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--mih-line); }
+.v-row:last-child { border-bottom: 0; }
+.v-row a { color: var(--mih-pink-dark); font-weight: 700; text-decoration: none; }
+a.v-card { display: block; text-decoration: none; color: inherit; }
+.v-empty { text-align: center; color: var(--mih-ink-soft); padding: 22px 10px; }
+
+/* Chat */
+.v-chat { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; min-height: 120px; overflow-y: auto; padding: 4px 2px 8px; }
+.v-msg { max-width: 86%; padding: 9px 13px; border-radius: 18px; background: var(--mih-cream); font-size: 16px; word-wrap: break-word; overflow-wrap: anywhere; }
+.v-msg small { display: block; font-size: 12px; color: var(--mih-ink-soft); margin-bottom: 1px; }
+.v-msg--me { align-self: flex-end; background: var(--mih-pink); color: #fff; }
+.v-msg--me small { color: #FFE3EF; }
+.v-chat-form { display: flex; gap: 8px; margin-top: 8px; }
+.v-chat-form input { flex: 1; min-width: 0; min-height: var(--mih-tap); border: 2px solid var(--mih-line); border-radius: var(--mih-radius-pill); padding: 0 18px; font: inherit; font-size: 17px; color: var(--mih-ink); background: #fff; }
+.v-chat-form input:focus { outline: none; border-color: var(--mih-pink); }
+.v-chat-form button { width: auto; min-width: 110px; }
+
+/* Barre du bas : toujours visible, pas de menu caché */
+.v-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--mih-line); display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+.v-nav-inner { display: flex; width: 100%; max-width: 520px; }
+.v-nav a { flex: 1; text-align: center; text-decoration: none; color: var(--mih-ink-soft); font-size: 13px; font-weight: 700; padding: 8px 4px 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 64px; justify-content: center; }
+.v-nav a .v-ico { font-size: 24px; line-height: 1; }
+.v-nav a.active { color: var(--mih-pink-dark); }
+
+.v-error { color: #B3261E; font-size: var(--mih-text-small); }

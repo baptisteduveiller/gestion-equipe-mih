@@ -1,12 +1,12 @@
 from fastapi import FastAPI, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import BASE_DIR, PUBLIC_FORM_ORIGINS, SECRET_KEY
 from app.database import Base, engine, SessionLocal
-from app.services.auth import NotAuthenticated
+from app.services.auth import NotAuthenticated, OrganizerOnly, VolunteerOnly
 from app.services.current_project import NoProjectSelected
 from app.services.bootstrap import ensure_protected_account, run_bootstrap
 from app.services.migrations import run_lightweight_migrations
@@ -54,6 +54,20 @@ async def not_authenticated_handler(request: Request, exc: NotAuthenticated):
     return RedirectResponse(url=f"/login?next={request.url.path}", status_code=303)
 
 
+@app.exception_handler(VolunteerOnly)
+async def volunteer_only_handler(request: Request, exc: VolunteerOnly):
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"detail": "Réservé aux organisateurs"}, status_code=403)
+    return RedirectResponse(url="/v", status_code=303)
+
+
+@app.exception_handler(OrganizerOnly)
+async def organizer_only_handler(request: Request, exc: OrganizerOnly):
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"detail": "Réservé aux bénévoles"}, status_code=403)
+    return RedirectResponse(url="/app", status_code=303)
+
+
 @app.exception_handler(NoProjectSelected)
 async def no_project_handler(request: Request, exc: NoProjectSelected):
     return RedirectResponse(url="/projects", status_code=303)
@@ -73,6 +87,7 @@ from app.routers import (  # noqa: E402
     pwa as pwa_router,
     activity_log as activity_log_router,
     applications as applications_router,
+    volunteer_space as volunteer_space_router,
 )
 
 app.include_router(auth_router.router)
@@ -88,6 +103,7 @@ app.include_router(backup_router.router)
 app.include_router(pwa_router.router)
 app.include_router(activity_log_router.router)
 app.include_router(applications_router.router)
+app.include_router(volunteer_space_router.router)
 
 
 @app.get("/")

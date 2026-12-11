@@ -14,6 +14,7 @@ from app.schemas import UnavailabilityCreate, VolunteerCreate, VolunteerUpdate
 from app.services.activity_log import log_activity
 from app.services.auth import require_user
 from app.services.current_project import get_current_project
+from app.services.volunteer_accounts import linked_account, remove_volunteer_account
 
 router = APIRouter()
 
@@ -121,6 +122,14 @@ def update_volunteer(volunteer_id: int, payload: VolunteerUpdate, db: Session = 
         raise HTTPException(404)
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(v, field, value)
+    # Le compte bénévole suit les coordonnées de la fiche (si l'adresse est libre).
+    account = linked_account(db, v.id)
+    if account:
+        new_email = (v.email or "").strip().lower()
+        if new_email and new_email != account.email and not db.query(User).filter(User.email == new_email, User.id != account.id).first():
+            account.email = new_email
+        account.name = v.name
+        account.phone = v.phone
     db.flush()
     log_activity(db, project.id, user.id, "volunteer_updated", f"{user.name} a modifié la fiche bénévole « {v.name} »", link_type="volunteer", link_id=v.id)
     db.commit()
@@ -132,6 +141,7 @@ def delete_volunteer(volunteer_id: int, db: Session = Depends(get_db), user: Use
     v = db.get(Volunteer, volunteer_id)
     if v:
         log_activity(db, project.id, user.id, "volunteer_deleted", f"{user.name} a supprimé la fiche bénévole « {v.name} »")
+        remove_volunteer_account(db, v.id)
         db.delete(v)
         db.commit()
     return {"ok": True}

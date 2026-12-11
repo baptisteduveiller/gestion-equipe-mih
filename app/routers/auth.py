@@ -5,13 +5,14 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from app.config import OPEN_REGISTRATION, SECRET_KEY
 from app.database import get_db
 from app.templating import templates
 from app.models.user import User
+from app.models.volunteer import Volunteer
 from app.services.auth import hash_password, require_admin, require_user, verify_password
 from app.services.mailer import MailError, mail_enabled, send_code_mail
 
@@ -72,6 +73,35 @@ def login_page(request: Request, next: str = "/app"):
     )
 
 
+def _home_for(user: User, next_url: str | None = None) -> str:
+    """Page d'arrivée après connexion : l'espace bénévole pour un bénévole,
+    sinon la page demandée (adresse interne uniquement) ou /app."""
+    if user.role == "volunteer":
+        return "/v"
+    if next_url and next_url.startswith("/") and not next_url.startswith("//"):
+        return next_url
+    return "/app"
+
+
+def _find_or_create_account(db: Session, email: str) -> User | None:
+    """Compte à qui envoyer le code : un compte existant, ou — pour un
+    bénévole dont l'adresse figure sur une fiche bénévole — son compte
+    bénévole, créé à ce moment (sans mot de passe utilisable)."""
+    user = db.query(User).filter(User.email == email).first()
+    if user:
+        return user
+    volunteer = db.query(Volunteer).filter(func.lower(Volunteer.email) == email).first()
+    if not volunteer:
+        return None
+    user = User(
+        name=volunteer.name, email=email, phone=volunteer.phone, role="volunteer",
+        volunteer_id=volunteer.id, password_hash=hash_password(secrets.token_urlsafe(32)),
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
 def _hash_code(user: User, code: str) -> str:
     """HMAC du code (lié à l'utilisateur et à la clé secrète) : un code à 6
     chiffres serait trivial à retrouver depuis un simple SHA-256."""
@@ -116,7 +146,7 @@ def access_request(
             request, step="email", email=email_norm, status_code=503,
             error="L'envoi de codes par e-mail n'est pas encore activé. Demande à un administrateur de t'envoyer un lien de connexion.",
         )
-    user = db.query(User).filter(User.email == email_norm).first()
+    user = _find_or_create_account(db, email_norm)
     if user:
         issued_at = user.login_code_expires - CODE_VALIDITY if user.login_code_expires else None
         recently_sent = issued_at and (_utcnow() - issued_at) < CODE_COOLDOWN
@@ -184,7 +214,7 @@ def login_submit(
             status_code=400,
         )
     request.session["user_id"] = user.id
-    return RedirectResponse(url=next or "/app", status_code=303)
+    return RedirectResponse(url=_home_for(user, next), status_code=303)
 
 
 def _registration_closed(db: Session) -> bool:
@@ -329,7 +359,7 @@ def set_password_submit(
     user.reset_token_expires = None
     db.commit()
     request.session["user_id"] = user.id
-    return RedirectResponse(url="/app", status_code=303)
+    return RedirectResponse(url=_home_for(user), status_code=303)
 
 
 @router.post("/members/{user_id}/edit")

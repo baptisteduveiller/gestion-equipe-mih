@@ -4,7 +4,8 @@ peut effacer définitivement une archive.
 
 La copie contient tout ce qu'une suppression emporte : sous-tâches, dépendances,
 responsables, personnes assignées, messages du chat de la tâche. Le dossier Drive
-d'une tâche n'est jamais touché (voir app/services/drive.py).
+d'une tâche suit l'archivage : il est rangé dans le dossier « Archives » de
+l'édition et revient à sa place à la restauration, jamais supprimé (drive.py).
 """
 
 import json
@@ -131,9 +132,10 @@ def archive_category(db: Session, cat: Category, user: User) -> ArchivedItem:
     return item
 
 
-def restore(db: Session, item: ArchivedItem) -> str:
+def restore(db: Session, item: ArchivedItem) -> tuple[str, int | None, list[int]]:
     """Remet l'élément dans le planning. Retourne son nom. Lève RestoreError
-    avec un message clair si ce n'est pas possible."""
+    avec un message clair si ce n'est pas possible. Retourne aussi (pour le Drive)
+    l'id de la catégorie recréée et ceux des tâches recréées."""
     data = json.loads(item.payload)
     project_id = item.project_id
     category_id_map: dict[int, int] = {}
@@ -215,8 +217,10 @@ def restore(db: Session, item: ArchivedItem) -> str:
                 if mm["mentioned_user_id"] in existing_user_ids:
                     db.add(Mention(message_id=msg.id, **_load(Mention, mm, {"id", "message_id"})))
     name = item.name
+    restored_cat = new_cat.id if new_cat is not None else None
+    restored_tasks = [t.id for _, t in created]
     db.delete(item)
     db.commit()
     from app.services.scheduler import apply_schedule
     apply_schedule(db, project_id)
-    return name
+    return name, restored_cat, restored_tasks

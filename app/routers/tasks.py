@@ -146,13 +146,15 @@ def update_category(category_id: int, payload: CategoryUpdate, background: Backg
 
 
 @router.delete("/categories/{category_id}")
-def delete_category(category_id: int, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+def delete_category(category_id: int, background: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
     cat = db.get(Category, category_id)
     if not cat or cat.project_id != project.id:
         raise HTTPException(404)
     log_activity(db, project.id, user.id, "category_deleted", f"{user.name} a archivé la catégorie « {cat.name} » (restaurable depuis les Archives)")
+    folder_id = cat.drive_folder_id
     archive.archive_category(db, cat, user)
     db.commit()
+    background.add_task(drive.move_folder_to_archives_bg, project.id, folder_id)
     return {"ok": True}
 
 
@@ -275,14 +277,16 @@ def update_task(
 
 
 @router.delete("/tasks/{task_id}")
-def delete_task(task_id: int, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+def delete_task(task_id: int, background: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
     task = db.get(Task, task_id)
     if not task or task.project_id != project.id:
         raise HTTPException(404)
     task_name = task.name
     log_activity(db, project.id, user.id, "task_deleted", f"{user.name} a archivé la tâche « {task_name} » (restaurable depuis les Archives)")
+    folder_id = task.drive_folder_id
     archive.archive_task(db, task, user)
     db.commit()
+    background.add_task(drive.move_folder_to_archives_bg, project.id, folder_id)
     from app.services.scheduler import apply_schedule
     apply_schedule(db, project.id)
     return {"ok": True}

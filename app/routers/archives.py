@@ -3,7 +3,7 @@ définitif réservé aux administrateurs."""
 
 import json
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
@@ -11,7 +11,7 @@ from app.database import get_db
 from app.models.archive import ArchivedItem
 from app.models.project import Project
 from app.models.user import User
-from app.services import archive as archive_service
+from app.services import archive as archive_service, drive
 from app.services.activity_log import log_activity
 from app.services.auth import require_admin, require_user
 from app.services.current_project import get_current_project
@@ -40,19 +40,20 @@ def list_archives(db: Session = Depends(get_db), user: User = Depends(require_us
 
 
 @router.post("/api/archives/{item_id}/restore")
-def restore_archive(item_id: int, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+def restore_archive(item_id: int, background: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
     item = db.get(ArchivedItem, item_id)
     if not item or item.project_id != project.id:
         raise HTTPException(404, "Cet élément n'est plus dans les Archives.")
     kind, name = item.kind, item.name
     try:
-        archive_service.restore(db, item)
+        _, restored_cat, restored_tasks = archive_service.restore(db, item)
     except archive_service.RestoreError as e:
         db.rollback()
         raise HTTPException(409, str(e))
     log_activity(db, project.id, user.id, "archive_restored",
                  f"{user.name} a restauré {'la tâche' if kind == 'task' else 'la catégorie'} « {name} » depuis les Archives")
     db.commit()
+    background.add_task(drive.sync_restored_bg, restored_cat, restored_tasks)
     return {"ok": True, "name": name}
 
 

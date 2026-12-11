@@ -256,6 +256,73 @@ def sync_project_bg(project_id: int) -> None:
         db.close()
 
 
+ARCHIVE_FOLDER_NAME = "Archives"
+
+
+def _find_or_create_folder(name: str, parent_id: str) -> str:
+    found = _request("GET", "/files", params={
+        "q": f"name = '{_q(name)}' and '{parent_id}' in parents and mimeType = '{FOLDER}' and trashed = false",
+        "fields": "files(id)", "pageSize": 1,
+    })
+    if found and found.get("files"):
+        return found["files"][0]["id"]
+    return _request("POST", "/files", params={"fields": "id"}, json={"name": name, "mimeType": FOLDER, "parents": [parent_id]})["id"]
+
+
+def move_folder_to_archives_bg(project_id: int, folder_id: str | None) -> None:
+    """Quand une tâche ou une catégorie est archivée, son dossier suit : il est
+    rangé (avec tout son contenu) dans le dossier « Archives » de l'édition.
+    Rien n'est supprimé."""
+    if not folder_id or not drive_enabled():
+        return
+    from app.models.project import Project
+    db = SessionLocal()
+    try:
+        with _lock:
+            project = db.get(Project, project_id)
+            if not project:
+                return
+            archives = _find_or_create_folder(ARCHIVE_FOLDER_NAME, _project_folder(db, project))
+            db.commit()
+            meta = _request("GET", f"/files/{folder_id}", params={"fields": "id,parents,trashed"})
+            if not meta or meta.get("trashed") or archives in (meta.get("parents") or []):
+                return
+            params = {"addParents": archives}
+            if meta.get("parents"):
+                params["removeParents"] = ",".join(meta["parents"])
+            _request("PATCH", f"/files/{folder_id}", params=params, json={})
+    except Exception as e:
+        log.warning("Drive: dossier %s non rangé dans les Archives (%s)", folder_id, e)
+        db.rollback()
+    finally:
+        db.close()
+
+
+def sync_restored_bg(category_id: int | None, task_ids: list[int]) -> None:
+    """Après une restauration : les dossiers reviennent à leur place dans le
+    planning (catégorie d'abord, puis tâches, parents avant sous-tâches)."""
+    if not drive_enabled():
+        return
+    from app.models.task import Category, Task
+    db = SessionLocal()
+    try:
+        with _lock:
+            if category_id:
+                cat = db.get(Category, category_id)
+                if cat:
+                    _category_folder(db, cat)
+                    db.commit()
+            tasks = [t for t in (db.get(Task, i) for i in task_ids) if t]
+            for task in sorted(tasks, key=lambda t: (t.parent_task_id is not None, t.id)):
+                _task_folder(db, task)
+                db.commit()
+    except Exception as e:
+        log.warning("Drive: dossiers restaurés non remis en place (%s)", e)
+        db.rollback()
+    finally:
+        db.close()
+
+
 def task_documents(db, task) -> dict:
     """Dossier de la tâche (créé si besoin) et liste de ses fichiers."""
     with _lock:

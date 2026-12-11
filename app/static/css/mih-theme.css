@@ -119,3 +119,19 @@ a.v-card { display: block; text-decoration: none; color: inherit; }
 /* Accueil mobile des organisateurs */
 .v-news { display: block; margin-top: 10px; padding: 12px 14px; border-radius: 16px; background: var(--mih-cream); color: var(--mih-ink); text-decoration: none; font-weight: 700; font-size: 16px; }
 .v-news:active { background: var(--mih-pink-soft); }
+
+/* Mes tâches (organisateurs, téléphone) */
+.v-seg { display: flex; background: #fff; border-radius: var(--mih-radius-pill); padding: 4px; gap: 4px; margin-bottom: var(--mih-gap); }
+.v-seg-btn { flex: 1; min-height: 44px; border: 0; border-radius: var(--mih-radius-pill); background: transparent; font: inherit; font-size: 16px; font-weight: 700; color: var(--mih-ink-soft); cursor: pointer; }
+.v-seg-btn.active { background: var(--mih-pink); color: #fff; }
+.m-task { padding: 0; overflow: hidden; }
+.m-task-head { display: block; width: 100%; text-align: left; background: transparent; border: 0; font: inherit; color: inherit; padding: 14px 16px; cursor: pointer; }
+.m-task-name { display: block; font-size: 17px; font-weight: 700; }
+.m-task-meta { display: block; font-size: var(--mih-text-small); color: var(--mih-ink-soft); margin-top: 2px; }
+.m-bar { display: block; height: 8px; border-radius: 4px; background: var(--mih-pink-soft); margin-top: 8px; overflow: hidden; }
+.m-bar > span { display: block; height: 100%; background: var(--mih-pink); border-radius: 4px; }
+.m-steps { padding: 4px 16px 14px; border-top: 1px solid var(--mih-line); }
+.m-step { display: inline-block; margin: 0 6px 8px 0; min-height: 44px; padding: 8px 14px; border: 2px solid var(--mih-line); border-radius: var(--mih-radius-pill); background: #fff; font: inherit; font-size: 15px; font-weight: 700; color: var(--mih-ink); cursor: pointer; }
+.m-step.active { border-color: var(--mih-pink); color: var(--mih-pink-dark); }
+.m-step--done { background: var(--mih-pink); border-color: var(--mih-pink); color: #fff; }
+.m-done { text-align: center; font-weight: 700; margin-top: 14px; }

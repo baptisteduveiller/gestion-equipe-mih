@@ -28,21 +28,21 @@
 </div>
 {% endif %}
 <div class="v-tiles">
-  <a class="v-tile" href="/suivi"><span class="v-ico" aria-hidden="true">✅</span>Mes tâches<small>Ce qui t'attend</small></a>
+  <a class="v-tile" href="/m/taches"><span class="v-ico" aria-hidden="true">✅</span>Mes tâches<small>Où tu en es</small></a>
   <a class="v-tile" href="/chat"><span class="v-ico" aria-hidden="true">💬</span>Chat<small>Discuter avec l'équipe</small></a>
   <a class="v-tile" href="/signalements"><span class="v-ico" aria-hidden="true">📸</span>Signalements<small>Photos des bénévoles</small></a>
   <a class="v-tile" href="/ressources"><span class="v-ico" aria-hidden="true">👥</span>Bénévoles<small>Les fiches et candidatures</small></a>
 </div>
-<a class="v-btn v-btn--secondary" href="/app" style="margin-top:14px"><span aria-hidden="true">📊</span> Ouvrir le planning complet</a>
 <form method="post" action="/logout" style="margin-top:14px">
   <button type="submit" class="v-btn v-btn--ghost">Me déconnecter</button>
 </form>
+<a class="v-btn v-btn--ghost" href="/app">Passer à la version ordinateur</a>
 {% endblock %}
 {% block nav %}
 <nav class="v-nav" aria-label="Navigation">
   <div class="v-nav-inner">
     <a href="/m" class="active"><span class="v-ico" aria-hidden="true">🏠</span>Accueil</a>
-    <a href="/suivi"><span class="v-ico" aria-hidden="true">✅</span>Tâches</a>
+    <a href="/m/taches"><span class="v-ico" aria-hidden="true">✅</span>Tâches</a>
     <a href="/chat"><span class="v-ico" aria-hidden="true">💬</span>Chat</a>
     <a href="/signalements"><span class="v-ico" aria-hidden="true">📸</span>Signalements</a>
   </div>

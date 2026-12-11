@@ -75,3 +75,11 @@ def organizer_home(request: Request, db: Session = Depends(get_db), user: User =
         "new_reports": new_reports, "new_applications": new_applications, "new_mentions": new_mentions,
         "has_news": bool(new_reports or new_applications or new_mentions), "active": "home",
     })
+
+
+@router.get("/m/taches", response_class=HTMLResponse)
+def organizer_tasks(request: Request, user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+    """Suivi des tâches sur téléphone (le Gantt reste réservé à l'ordinateur)."""
+    return templates.TemplateResponse("organizer/tasks.html", {
+        "request": request, "user": user, "project": project, "active": "tasks",
+    })

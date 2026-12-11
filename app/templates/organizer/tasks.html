@@ -1,0 +1,29 @@
+{% extends "volunteer/base.html" %}
+{% block title %}Mes tâches · Made in Hautrage{% endblock %}
+{% block header %}
+<header class="v-header v-header--compact">
+  <a class="v-back" href="/m">← Accueil</a>
+  <h1>Mes tâches</h1>
+</header>
+{% endblock %}
+{% block content %}
+<div class="v-seg" role="tablist" aria-label="Quelles tâches ?">
+  <button type="button" class="v-seg-btn active" data-scope="mine">Les miennes</button>
+  <button type="button" class="v-seg-btn" data-scope="all">Toute l'équipe</button>
+</div>
+<div id="m-tasks"><div class="v-card v-muted">Un petit instant…</div></div>
+{% endblock %}
+{% block nav %}
+<nav class="v-nav" aria-label="Navigation">
+  <div class="v-nav-inner">
+    <a href="/m"><span class="v-ico" aria-hidden="true">🏠</span>Accueil</a>
+    <a href="/m/taches" class="active"><span class="v-ico" aria-hidden="true">✅</span>Tâches</a>
+    <a href="/chat"><span class="v-ico" aria-hidden="true">💬</span>Chat</a>
+    <a href="/signalements"><span class="v-ico" aria-hidden="true">📸</span>Signalements</a>
+  </div>
+</nav>
+{% endblock %}
+{% block scripts %}
+<script>window.CURRENT_USER_ID = {{ user.id }};</script>
+<script src="/static/js/organizer-tasks.js?v={{ ASSET_V }}"></script>
+{% endblock %}

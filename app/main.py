@@ -1,9 +1,10 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.config import BASE_DIR, SECRET_KEY
+from app.config import BASE_DIR, PUBLIC_FORM_ORIGINS, SECRET_KEY
 from app.database import Base, engine, SessionLocal
 from app.services.auth import NotAuthenticated
 from app.services.current_project import NoProjectSelected
@@ -15,6 +16,12 @@ import app.models  # noqa: F401  (enregistre tous les modèles sur Base)
 app = FastAPI(title="Gestion de projets d'équipe")
 
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY, same_site="lax", max_age=60 * 60 * 24 * 30)
+# CORS : uniquement pour que le site public (autre domaine) puisse envoyer le
+# formulaire « Devenir bénévole ». Pas de cookies/identifiants cross-origin.
+app.add_middleware(
+    CORSMiddleware, allow_origins=PUBLIC_FORM_ORIGINS, allow_methods=["POST", "OPTIONS"],
+    allow_headers=["Content-Type"], allow_credentials=False,
+)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "app" / "static")), name="static")
 
 
@@ -65,6 +72,7 @@ from app.routers import (  # noqa: E402
     backup as backup_router,
     pwa as pwa_router,
     activity_log as activity_log_router,
+    applications as applications_router,
 )
 
 app.include_router(auth_router.router)
@@ -79,6 +87,7 @@ app.include_router(meeting_router.router)
 app.include_router(backup_router.router)
 app.include_router(pwa_router.router)
 app.include_router(activity_log_router.router)
+app.include_router(applications_router.router)
 
 
 @app.get("/")

@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Ressources{% endblock %}
 {% block content %}
+<div id="applications-section" class="card mb hidden" style="border-color:var(--primary)">
+  <div class="flex between wrap">
+    <h3 style="margin:0">🙋 Nouvelles candidatures bénévoles <span id="applications-count" class="muted"></span></h3>
+  </div>
+  <p class="muted" style="font-size:12px;margin:4px 0 8px">Reçues depuis le formulaire « Devenir bénévole » du site. « Accepter » crée la fiche bénévole ; « Refuser » ne supprime rien.</p>
+  <div id="applications-list"></div>
+  <details id="applications-history" class="mt hidden">
+    <summary class="muted" style="font-size:13px;cursor:pointer">Candidatures traitées</summary>
+    <div id="applications-history-list"></div>
+  </details>
+</div>
+
 <div class="flex between wrap mb">
   <h2 style="margin:0">Bénévoles</h2>
   <div class="flex">
@@ -83,4 +95,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="/static/js/ressources.js?v={{ ASSET_V }}"></script>
+<script src="/static/js/applications.js?v={{ ASSET_V }}"></script>
 {% endblock %}

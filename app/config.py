@@ -46,6 +46,17 @@ MAIL_FROM_NAME = os.environ.get("MAIL_FROM_NAME", "Made in Hautrage – Organisa
 # de l'envoyer (ne JAMAIS activer en production).
 MAIL_CONSOLE = os.environ.get("MAIL_CONSOLE") == "1"
 
+# Sites autorisés à envoyer le formulaire « Devenir bénévole » à l'application
+# (CORS). Ajouter ici l'adresse du site quand elle change.
+PUBLIC_FORM_ORIGINS = [
+    "https://madeinhautrage.be",
+    "https://www.madeinhautrage.be",
+    "https://mih.waltec.be",
+]
+extra = os.environ.get("PUBLIC_FORM_ORIGINS")
+if extra:
+    PUBLIC_FORM_ORIGINS += [o.strip() for o in extra.split(",") if o.strip()]
+
 # Organisateurs à préencoder au premier démarrage
 INITIAL_ORGANIZERS = [
     {"name": "François", "email": "francois@example.com"},

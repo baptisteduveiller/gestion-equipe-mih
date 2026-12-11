@@ -39,3 +39,25 @@ class VolunteerUnavailability(Base):
     reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     volunteer = relationship("Volunteer", back_populates="unavailabilities")
+
+
+class VolunteerApplication(Base):
+    """Candidature reçue depuis le formulaire public « Devenir bénévole » du
+    site. Traitée par un organisateur (accepter → fiche bénévole, ou refuser)."""
+
+    __tablename__ = "volunteer_applications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    availability: Mapped[str | None] = mapped_column(Text, nullable=True)
+    wishes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Preuve du consentement RGPD (case cochée sur le site) : date de réception.
+    consent_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="new")  # new / accepted / refused
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    volunteer_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc)
+    )

@@ -58,3 +58,31 @@ def send_code_mail(to: str, name: str, code: str, minutes: int) -> None:
         f"<p>Il est valable {minutes} minutes. Si tu n'as rien demandé, ignore simplement ce message.</p>"
     )
     send_mail(to, subject, text, html)
+
+
+def send_application_ack(to: str, name: str) -> None:
+    """Accusé de réception envoyé au candidat bénévole."""
+    subject = "Ta candidature de bénévole – Made in Hautrage"
+    text = (
+        f"Bonjour {name},\n\n"
+        "Nous avons bien reçu ta demande pour devenir bénévole au festival Made in Hautrage. Merci !\n\n"
+        "Nous la traitons dans les meilleurs délais et nous te recontacterons.\n\n"
+        "L'équipe d'organisation de Made in Hautrage\n"
+    )
+    html = (
+        f"<p>Bonjour {html_escape(name)},</p>"
+        "<p>Nous avons bien reçu ta demande pour devenir bénévole au festival Made in Hautrage. Merci !</p>"
+        "<p>Nous la traitons dans les meilleurs délais et nous te recontacterons.</p>"
+        "<p>L'équipe d'organisation de Made in Hautrage</p>"
+    )
+    send_mail(to, subject, text, html)
+
+
+def send_application_alert(to: str, applicant_name: str) -> None:
+    """Alerte envoyée aux organisateurs à chaque nouvelle candidature."""
+    subject = "Nouvelle candidature de bénévole"
+    text = (
+        f"{applicant_name} vient de poser sa candidature pour devenir bénévole.\n\n"
+        "Ouvre l'application, onglet Ressources, section « Nouvelles candidatures bénévoles » pour l'accepter ou la refuser.\n"
+    )
+    send_mail(to, subject, text)

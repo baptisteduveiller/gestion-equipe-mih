@@ -14,6 +14,10 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # "organizer" : accès complet à l'application ; "volunteer" : espace
+    # bénévole simplifié (voir app/routers/volunteer_space.py), lié à une fiche.
+    role: Mapped[str] = mapped_column(String(20), default="organizer", nullable=False)
+    volunteer_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     # Compte protégé : son rôle admin ne peut jamais être retiré et le
     # compte ne peut jamais être supprimé, quel que soit le nombre

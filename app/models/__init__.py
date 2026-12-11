@@ -3,7 +3,7 @@ from app.database import Base
 from app.models.user import User
 from app.models.project import Project
 from app.models.task import Category, Task, TaskDependency, TaskResponsible, TaskAssignment
-from app.models.volunteer import Volunteer, VolunteerUnavailability
+from app.models.volunteer import Volunteer, VolunteerApplication, VolunteerUnavailability
 from app.models.chat import ChannelRead, ChatMessage, Mention
 from app.models.finance import RevenueForecast
 from app.models.meeting import MeetingPeriod, MeetingNote
@@ -20,6 +20,7 @@ __all__ = [
     "TaskResponsible",
     "TaskAssignment",
     "Volunteer",
+    "VolunteerApplication",
     "VolunteerUnavailability",
     "ChatMessage",
     "Mention",

@@ -1,0 +1,50 @@
+{% extends "volunteer/base.html" %}
+{% block title %}Accueil · Made in Hautrage{% endblock %}
+{% block header %}
+<header class="v-header">
+  <small>{{ greeting }}</small>
+  <h1>Salut {{ first_name }} !</h1>
+  <small style="margin-top:4px">{{ countdown }} · {{ project.name }}</small>
+</header>
+{% endblock %}
+{% block content %}
+{% if has_news %}
+<div class="v-card">
+  <span class="v-chip">Du nouveau pour toi</span>
+  {% if new_reports %}
+  <a class="v-news" href="/signalements"><span aria-hidden="true">📸</span> {{ new_reports }} {{ 'message ou photo des bénévoles' if new_reports == 1 else 'messages ou photos des bénévoles' }}</a>
+  {% endif %}
+  {% if new_applications %}
+  <a class="v-news" href="/ressources"><span aria-hidden="true">🙋</span> {{ new_applications }} {{ 'personne a' if new_applications == 1 else 'personnes ont' }} envie de donner un coup de main</a>
+  {% endif %}
+  {% if new_mentions %}
+  <a class="v-news" href="/chat"><span aria-hidden="true">💬</span> {{ new_mentions }} {{ 'message t\'attend' if new_mentions == 1 else 'messages t\'attendent' }} dans le chat</a>
+  {% endif %}
+</div>
+{% else %}
+<div class="v-card">
+  <span class="v-chip v-chip--ok">Tout est calme</span>
+  <div class="v-line" style="margin-top:10px">Rien de nouveau pour le moment. Merci pour tout ce que tu fais pour le festival !</div>
+</div>
+{% endif %}
+<div class="v-tiles">
+  <a class="v-tile" href="/suivi"><span class="v-ico" aria-hidden="true">✅</span>Mes tâches<small>Ce qui t'attend</small></a>
+  <a class="v-tile" href="/chat"><span class="v-ico" aria-hidden="true">💬</span>Chat<small>Discuter avec l'équipe</small></a>
+  <a class="v-tile" href="/signalements"><span class="v-ico" aria-hidden="true">📸</span>Signalements<small>Photos des bénévoles</small></a>
+  <a class="v-tile" href="/ressources"><span class="v-ico" aria-hidden="true">👥</span>Bénévoles<small>Les fiches et candidatures</small></a>
+</div>
+<a class="v-btn v-btn--secondary" href="/app" style="margin-top:14px"><span aria-hidden="true">📊</span> Ouvrir le planning complet</a>
+<form method="post" action="/logout" style="margin-top:14px">
+  <button type="submit" class="v-btn v-btn--ghost">Me déconnecter</button>
+</form>
+{% endblock %}
+{% block nav %}
+<nav class="v-nav" aria-label="Navigation">
+  <div class="v-nav-inner">
+    <a href="/m" class="active"><span class="v-ico" aria-hidden="true">🏠</span>Accueil</a>
+    <a href="/suivi"><span class="v-ico" aria-hidden="true">✅</span>Tâches</a>
+    <a href="/chat"><span class="v-ico" aria-hidden="true">💬</span>Chat</a>
+    <a href="/signalements"><span class="v-ico" aria-hidden="true">📸</span>Signalements</a>
+  </div>
+</nav>
+{% endblock %}

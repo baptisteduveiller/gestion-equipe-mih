@@ -614,6 +614,15 @@ function _tmLinkifyMentions(text) {
   return text.replace(/@([A-Za-zÀ-ÿ]+)/g, '<strong style="color:var(--primary)">@$1</strong>');
 }
 
+// La fenêtre de tâche n'affiche que les derniers messages ; le fil complet est dans l'onglet Chat.
+const TM_CHAT_SHOWN = 3;
+let _tmChatTotal = 0;
+
+function _tmUpdateChatLink() {
+  const link = document.getElementById("tf-open-chat-page-link");
+  if (link) link.textContent = _tmChatTotal > TM_CHAT_SHOWN ? `Voir tout le chat (${_tmChatTotal}) →` : "Ouvrir dans l'onglet Chat →";
+}
+
 function _tmAppendChatMessage(msg) {
   const container = document.getElementById("tf-chat-messages");
   const div = document.createElement("div");
@@ -624,15 +633,23 @@ function _tmAppendChatMessage(msg) {
     <div style="font-size:12px;color:var(--text-muted)">${isMe ? "Vous" : _tmEscapeHtml(msg.author_name)} · ${time}</div>
     <div>${_tmLinkifyMentions(_tmEscapeHtml(msg.content))}</div>
   `;
+  const empty = container.querySelector("p.muted");
+  if (empty) empty.remove();
   container.appendChild(div);
+  _tmChatTotal++;
+  while (container.children.length > TM_CHAT_SHOWN) container.removeChild(container.firstChild);
+  _tmUpdateChatLink();
   container.scrollTop = container.scrollHeight;
 }
 
 async function loadTaskChatMessages(taskId) {
   const container = document.getElementById("tf-chat-messages");
   container.innerHTML = "";
+  _tmChatTotal = 0;
   const messages = await apiFetch(`/api/chat/messages?task_id=${taskId}`);
   for (const m of messages) _tmAppendChatMessage(m);
+  if (!messages.length) container.innerHTML = '<p class="muted" style="font-size:12px;margin:0">Pas encore de message. Écris le premier !</p>';
+  _tmUpdateChatLink();
 }
 
 function sendTaskChatMessage() {

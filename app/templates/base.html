@@ -23,6 +23,7 @@
     <a href="/suivi" class="{{ 'active' if active_tab=='suivi' }}">Suivi</a>
     <a href="/ressources" class="{{ 'active' if active_tab=='ressources' }}">Ressources</a>
     <a href="/chat" class="{{ 'active' if active_tab=='chat' }}">Chat</a>
+    <a href="/signalements" class="{{ 'active' if active_tab=='signalements' }}">Signalements<span class="nav-badge hidden"></span></a>
     {% if 'finances' not in HIDDEN_TABS %}<a href="/finances" class="{{ 'active' if active_tab=='finances' }}">Finances</a>{% endif %}
     {% if 'reunion' not in HIDDEN_TABS %}<a href="/reunion" class="{{ 'active' if active_tab=='reunion' }}">Réunion</a>{% endif %}
     <a href="/journal" class="{{ 'active' if active_tab=='journal' }}">Journal</a>
@@ -38,6 +39,7 @@
   <a href="/suivi" class="{{ 'active' if active_tab=='suivi' }}">Suivi</a>
   <a href="/ressources" class="{{ 'active' if active_tab=='ressources' }}">Ressources</a>
   <a href="/chat" class="{{ 'active' if active_tab=='chat' }}">Chat</a>
+  <a href="/signalements" class="{{ 'active' if active_tab=='signalements' }}">Signalements<span class="nav-badge hidden"></span></a>
   {% if 'finances' not in HIDDEN_TABS %}<a href="/finances" class="{{ 'active' if active_tab=='finances' }}">Finances</a>{% endif %}
   {% if 'reunion' not in HIDDEN_TABS %}<a href="/reunion" class="{{ 'active' if active_tab=='reunion' }}">Réunion</a>{% endif %}
   <a href="/journal" class="{{ 'active' if active_tab=='journal' }}">Journal</a>
@@ -70,6 +72,15 @@
 {% endif %}
 <div class="toast-container" id="toast-container"></div>
 <script src="/static/js/app.js?v={{ ASSET_V }}"></script>
+{% if current_project %}
+<script>
+// Pastille « nouveaux signalements » dans la navigation
+fetch("/api/reports/count").then(r => r.ok ? r.json() : null).then(d => {
+  if (!d || !d.new) return;
+  document.querySelectorAll(".nav-badge").forEach(b => { b.textContent = d.new; b.classList.remove("hidden"); });
+}).catch(() => {});
+</script>
+{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

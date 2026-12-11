@@ -95,3 +95,10 @@ a.v-card { display: block; text-decoration: none; color: inherit; }
 .v-nav a.active { color: var(--mih-pink-dark); }
 
 .v-error { color: #B3261E; font-size: var(--mih-text-small); }
+
+/* Signalement */
+.v-btn--secondary { background: var(--mih-pink-soft); color: var(--mih-pink-dark); }
+.v-photo-preview { display: block; width: 100%; max-height: 280px; object-fit: cover; border-radius: 16px; margin-top: 10px; }
+.v-textarea { display: block; width: 100%; margin-top: 12px; border: 2px solid var(--mih-line); border-radius: 16px; padding: 12px 14px; font: inherit; font-size: 17px; color: var(--mih-ink); background: #fff; resize: vertical; min-height: 110px; }
+.v-textarea:focus { outline: none; border-color: var(--mih-pink); }
+[hidden] { display: none !important; }

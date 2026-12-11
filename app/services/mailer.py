@@ -86,3 +86,15 @@ def send_application_alert(to: str, applicant_name: str) -> None:
         "Ouvre l'application, onglet Ressources, section « Nouvelles candidatures bénévoles » pour l'accepter ou la refuser.\n"
     )
     send_mail(to, subject, text)
+
+
+def send_report_alert(to: str, author: str, description: str | None, has_photo: bool) -> None:
+    """Alerte envoyée aux organisateurs à chaque nouveau signalement."""
+    subject = f"Nouveau signalement de {author}"
+    extra = " (avec photo)" if has_photo else ""
+    text = (
+        f"{author} a envoyé un signalement{extra} :\n\n"
+        f"{(description or '(pas de description)')[:500]}\n\n"
+        "Ouvre l'application, onglet Signalements, pour le consulter.\n"
+    )
+    send_mail(to, subject, text)

@@ -1,0 +1,42 @@
+{% extends "volunteer/base.html" %}
+{% block title %}Signaler · Made in Hautrage{% endblock %}
+{% block header %}
+<header class="v-header v-header--compact">
+  <a class="v-back" href="/v">← Accueil</a>
+  <h1>Signaler quelque chose</h1>
+</header>
+{% endblock %}
+{% block content %}
+{% if sent %}
+<div class="v-card" style="text-align:center">
+  <span class="v-chip v-chip--ok">Envoyé</span>
+  <div class="v-line" style="margin-top:10px">Merci ! L'organisation a reçu ton signalement.</div>
+</div>
+{% endif %}
+<div class="v-card">
+  <div class="v-muted" style="margin-bottom:10px">Tu vois un problème ou quelque chose d'anormal ? Dis-le-nous ici. Pour un souci sur ta propre tâche, écris plutôt dans la discussion de ta tâche.</div>
+  {% if error %}<div class="v-error" style="margin-bottom:10px">{{ error }}</div>{% endif %}
+  <form method="post" action="/v/signaler" enctype="multipart/form-data" id="v-report-form">
+    <label class="v-btn v-btn--secondary" for="v-photo" id="v-photo-label"><span aria-hidden="true">📸</span> Prendre une photo</label>
+    <input type="file" id="v-photo" name="photo" accept="image/*" capture="environment" hidden>
+    <img id="v-photo-preview" class="v-photo-preview" alt="Aperçu de la photo" hidden>
+    <textarea name="description" id="v-desc" class="v-textarea" rows="4" maxlength="2000" placeholder="Décris la situation (où, quoi, depuis quand)"></textarea>
+    <div class="v-error" id="v-report-error" hidden>Ajoute une photo ou une description.</div>
+    <button type="submit" class="v-btn v-btn--primary" id="v-report-send" style="margin-top:12px"><span aria-hidden="true">➤</span> Envoyer à l'organisation</button>
+  </form>
+</div>
+{% if mine %}
+<div class="v-section">Mes derniers signalements</div>
+<div class="v-card">
+  {% for r in mine %}
+  <div class="v-row">
+    <span>{% if r.photo_file %}📸 {% endif %}{{ (r.description or 'Photo')[:60] }}{% if r.description and r.description|length > 60 %}…{% endif %}<br><span class="v-muted">{{ r.created_at.strftime('%d/%m %H:%M') }}</span></span>
+    <span class="v-chip {{ 'v-chip--ok' if r.status == 'done' }}">{{ labels[r.status] }}</span>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/volunteer-report.js?v={{ ASSET_V }}"></script>
+{% endblock %}

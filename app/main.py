@@ -88,6 +88,7 @@ from app.routers import (  # noqa: E402
     activity_log as activity_log_router,
     applications as applications_router,
     volunteer_space as volunteer_space_router,
+    reports as reports_router,
 )
 
 app.include_router(auth_router.router)
@@ -104,6 +105,7 @@ app.include_router(pwa_router.router)
 app.include_router(activity_log_router.router)
 app.include_router(applications_router.router)
 app.include_router(volunteer_space_router.router)
+app.include_router(reports_router.router)
 
 
 @app.get("/")

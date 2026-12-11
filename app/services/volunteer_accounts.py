@@ -6,8 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.models.chat import ChannelRead, ChatMessage, Mention
 from app.models.push import PushSubscription
+from app.models.report import Report
 from app.models.user import User
 from app.services.auth import hash_password
+from app.services.report_files import delete_report_files
 
 
 def linked_account(db: Session, volunteer_id: int) -> User | None:
@@ -21,6 +23,11 @@ def remove_volunteer_account(db: Session, volunteer_id: int) -> None:
     user = linked_account(db, volunteer_id)
     if not user:
         return
+    # Signalements et photos du bénévole : supprimés avec son accès.
+    own_reports = db.query(Report).filter(Report.user_id == user.id).all()
+    delete_report_files(own_reports)
+    for r in own_reports:
+        db.delete(r)
     db.query(PushSubscription).filter(PushSubscription.user_id == user.id).delete()
     db.query(ChannelRead).filter(ChannelRead.user_id == user.id).delete()
     db.query(Mention).filter(Mention.mentioned_user_id == user.id).delete()

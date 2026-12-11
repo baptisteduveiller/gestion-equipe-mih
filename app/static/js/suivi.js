@@ -29,20 +29,42 @@ function suiviTaskMatchesResponsible(t) {
   return true;
 }
 
+function suiviEsc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function suiviDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso + "T00:00:00");
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString("fr-BE", sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
+}
+
 function suiviRow(t) {
   const cat = suivi_data.categories.find(c => c.id === t.category_id);
-  const tr = document.createElement("tr");
-  tr.style.cursor = "pointer";
-  tr.onclick = () => openTaskModal(t.id);
-  tr.innerHTML = `
-    <td>${t.name}</td>
-    <td class="muted">${cat ? cat.name : ""}</td>
-    <td>${t.start_date || ""} → ${t.end_date || ""}</td>
-    <td>${t.progress_percent}%</td>
-    <td>${t.responsibles.map(r => r.name).join(", ") || '<span class="muted">Non attribuée</span>'}</td>
-    <td><span class="badge ${t.display_status}">${SUIVI_STATUS_LABELS[t.display_status]}</span></td>
-  `;
-  return tr;
+  const row = document.createElement("div");
+  row.className = "task-row";
+  row.tabIndex = 0;
+  row.onclick = () => openTaskModal(t.id);
+  row.onkeydown = (e) => { if (e.key === "Enter") openTaskModal(t.id); };
+  let lateNote = "";
+  if (t.display_status === "late" && t.end_date) {
+    const days = Math.round((new Date(suivi_data.today + "T00:00:00") - new Date(t.end_date + "T00:00:00")) / 86400000);
+    if (days > 0) lateNote = `<span class="late-note">en retard de ${days} jour${days > 1 ? "s" : ""}</span>`;
+  }
+  const people = t.responsibles.map(r => suiviEsc(r.name)).join(", ");
+  row.innerHTML = `
+    <div class="task-main">
+      <div class="task-name">${suiviEsc(t.name)}</div>
+      <div class="task-meta">${cat ? suiviEsc(cat.name) + " · " : ""}${suiviDate(t.start_date)} → ${suiviDate(t.end_date)} ${lateNote}</div>
+    </div>
+    <div class="task-side">
+      <div class="task-progress" title="${t.progress_percent}%"><div style="width:${t.progress_percent}%"></div></div>
+      <span class="task-percent">${t.progress_percent}%</span>
+      <span class="task-people">${people || '<span class="muted">Non attribuée</span>'}</span>
+      <span class="badge ${t.display_status}">${SUIVI_STATUS_LABELS[t.display_status]}</span>
+    </div>`;
+  return row;
 }
 
 function renderSuivi() {
@@ -67,19 +89,22 @@ function renderSuivi() {
   inProgress.sort((a, b) => (a.end_date || "").localeCompare(b.end_date || ""));
   upcoming.sort((a, b) => (a.start_date || "").localeCompare(b.start_date || ""));
 
-  fillTable("suivi-late", late, "Aucune tâche en retard.");
+  fillTable("suivi-late", late, "Rien en retard, bravo ✅");
   fillTable("suivi-in-progress", inProgress, "Aucune tâche en cours.");
   fillTable("suivi-upcoming", upcoming, "Aucune tâche à venir sur cette période.");
+  document.getElementById("count-late").textContent = late.length ? `(${late.length})` : "";
+  document.getElementById("count-in-progress").textContent = inProgress.length ? `(${inProgress.length})` : "";
+  document.getElementById("count-upcoming").textContent = upcoming.length ? `(${upcoming.length})` : "";
 }
 
 function fillTable(id, tasks, emptyMessage) {
-  const tbody = document.getElementById(id);
-  tbody.innerHTML = "";
+  const box = document.getElementById(id);
+  box.innerHTML = "";
   if (tasks.length === 0) {
-    tbody.innerHTML = `<tr><td class="muted">${emptyMessage}</td></tr>`;
+    box.innerHTML = `<div class="task-empty">${emptyMessage}</div>`;
     return;
   }
-  for (const t of tasks) tbody.appendChild(suiviRow(t));
+  for (const t of tasks) box.appendChild(suiviRow(t));
 }
 
 document.addEventListener("DOMContentLoaded", () => {

@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Suivi des tâches{% endblock %}
 {% block content %}
+<div class="page-head">
+  <h2>Suivi des tâches</h2>
+</div>
+
 <div class="flex wrap mb" id="filters-bar">
-  <span class="muted" style="font-size:12px">Responsable :</span>
+  <span class="muted" style="font-size:13px">Responsable :</span>
   <span class="pill-filter active" data-filter-type="responsible" data-value="">Tous</span>
   {% for u in users %}
   <span class="pill-filter" data-filter-type="responsible" data-value="user:{{ u.id }}">{{ u.name }}</span>
@@ -10,25 +14,25 @@
   <span class="pill-filter" data-filter-type="responsible" data-value="unassigned">Non attribuées</span>
 </div>
 
-<div class="section-title">🔴 En retard</div>
-<table class="card mb"><tbody id="suivi-late"></tbody></table>
+<div class="suivi-title"><span class="dot dot-late"></span>En retard <span class="count" id="count-late"></span></div>
+<div class="task-list" id="suivi-late"></div>
 
-<div class="section-title">🔵 En cours</div>
-<table class="card mb"><tbody id="suivi-in-progress"></tbody></table>
+<div class="suivi-title"><span class="dot dot-progress"></span>En cours <span class="count" id="count-in-progress"></span></div>
+<div class="task-list" id="suivi-in-progress"></div>
 
-<div class="section-title flex between wrap">
-  <span>🟢 À venir</span>
-  <span class="flex wrap">
+<div class="suivi-title">
+  <span><span class="dot dot-todo"></span>À venir <span class="count" id="count-upcoming"></span></span>
+  <span class="flex wrap" style="margin-left:auto">
     <span class="pill-filter active" data-filter-type="horizon" data-value="1">1 mois</span>
     <span class="pill-filter" data-filter-type="horizon" data-value="3">3 mois</span>
     <span class="pill-filter" data-filter-type="horizon" data-value="6">6 mois</span>
     <span class="flex" style="font-size:12px;align-items:center;gap:4px">
       <span class="muted">jusqu'au</span>
-      <input type="date" id="horizon-date-picker" style="width:auto">
+      <input type="date" id="horizon-date-picker" style="width:auto;padding:5px 8px">
     </span>
   </span>
 </div>
-<table class="card mb"><tbody id="suivi-upcoming"></tbody></table>
+<div class="task-list" id="suivi-upcoming"></div>
 
 {% include "partials/task_modal.html" %}
 {% include "partials/domino_modal.html" %}

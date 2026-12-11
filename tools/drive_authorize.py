@@ -1,4 +1,4 @@
-"""Autorise l'application à créer des dossiers dans le Drive du festival.
+r"""Autorise l'application à créer des dossiers dans le Drive du festival.
 
 À lancer UNE FOIS, sur ton ordinateur, par la personne qui gère le compte Google
 du festival. Le mot de passe Google se saisit uniquement dans la page de Google,
@@ -14,7 +14,9 @@ expire au bout de 7 jours).
     venv\Scripts\python.exe tools\drive_authorize.py
 """
 
+import getpass
 import http.server
+import subprocess
 import threading
 import urllib.parse
 import webbrowser
@@ -32,7 +34,7 @@ def main():
     print("  2 = les sauvegardes de nuit (à faire avec le Drive PERSONNEL de Baptiste)")
     backup = input("Choix (1 ou 2) : ").strip() == "2"
     client_id = input("ID client Google : ").strip()
-    client_secret = input("Code secret du client Google : ").strip()
+    client_secret = getpass.getpass("Code secret du client Google (rien ne s'affiche quand tu colles, c'est normal) : ").strip()
     redirect = f"http://127.0.0.1:{PORT}/"
     url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
         "client_id": client_id, "redirect_uri": redirect, "response_type": "code",
@@ -68,14 +70,20 @@ def main():
     data = r.json()
     if "refresh_token" not in data:
         raise SystemExit(f"Google n'a pas donné de jeton : {data.get('error_description') or data}")
-    print("\nÀ saisir dans Render > Environment (jamais dans un message ni un fichier) :\n")
-    if backup:
-        print(f"BACKUP_GOOGLE_REFRESH_TOKEN = {data['refresh_token']}")
-        print("(GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET restent ceux déjà saisis : même client.)")
-    else:
-        print(f"GOOGLE_CLIENT_ID      = {client_id}")
-        print(f"GOOGLE_CLIENT_SECRET  = {client_secret}")
-        print(f"GOOGLE_REFRESH_TOKEN  = {data['refresh_token']}")
+    token = data["refresh_token"]
+    # Le jeton n'est JAMAIS affiché à l'écran (pour éviter qu'il se retrouve dans une
+    # capture d'écran) : il est copié dans le presse-papiers, à coller dans Render.
+    try:
+        subprocess.run(["clip"], input=token.encode("ascii"), check=True)
+    except (OSError, subprocess.CalledProcessError):
+        raise SystemExit("Impossible de copier le jeton dans le presse-papiers : relance l'outil.")
+    name = "BACKUP_GOOGLE_REFRESH_TOKEN" if backup else "GOOGLE_REFRESH_TOKEN"
+    print(f"\nLe jeton est dans ton presse-papiers (il commence par {token[:4]}…). Aucune valeur n'est affichée.")
+    print(f"Dans Render > Environment, crée la variable {name} et colle (Ctrl+V) comme valeur.")
+    if not backup:
+        print("Ajoute aussi GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET : ce sont les valeurs que tu viens de saisir ici")
+        print("(tu les as dans ton gestionnaire de mots de passe).")
+    print("Puis efface ton presse-papiers en copiant n'importe quel autre texte.")
 
 
 if __name__ == "__main__":

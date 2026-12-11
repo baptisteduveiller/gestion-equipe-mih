@@ -76,7 +76,7 @@ venv\Scripts\python.exe tools\drive_authorize.py
 
    Connecte-toi avec **ton compte personnel**. Google affichera « application non
    vérifiée » : **Paramètres avancés → Accéder à MIH Gestion**.
-3. Copier la ligne affichée dans Render → Environment :
+3. Le jeton n'est jamais affiché : l'outil le copie dans le presse-papiers. Dans Render → Environment, crée la variable et colle-le (Ctrl+V) :
 
 | Variable | Valeur |
 |---|---|

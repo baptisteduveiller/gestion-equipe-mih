@@ -22,7 +22,7 @@ from app.routers.volunteer_space import _page
 from app.services.auth import require_member, require_user, require_volunteer
 from app.services.current_project import get_current_project
 from app.services.mailer import MailError, mail_enabled, send_report_alert
-from app.services.push import send_push_to_user
+from app.services.push import send_push_many, send_push_to_user
 from app.services.report_files import UPLOAD_DIR, delete_report_files
 from app.templating import templates
 
@@ -163,6 +163,8 @@ def _serialize(r: Report) -> dict:
     return {
         "id": r.id, "author": r.author.name, "phone": r.author.phone, "description": r.description,
         "has_photo": bool(r.photo_file), "status": r.status,
+        "reply": r.reply, "replied_by": r.replier.name if r.replier else None,
+        "replied_at": r.replied_at.isoformat() if r.replied_at else None,
         "created_at": r.created_at.isoformat() if r.created_at else None,
     }
 
@@ -193,6 +195,32 @@ def set_status(report_id: int, payload: StatusPayload, db: Session = Depends(get
     r.handled_by = user.id if payload.status != "new" else None
     r.handled_at = _utcnow() if payload.status != "new" else None
     db.commit()
+    return _serialize(r)
+
+
+class ReplyPayload(BaseModel):
+    message: str
+
+
+@router.post("/api/reports/{report_id}/reply")
+def reply_to_report(report_id: int, payload: ReplyPayload, background: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """Réponse personnalisée à un bénévole : visible dans « Mes signalements » et envoyée en notification."""
+    message = (payload.message or "").strip()[:MAX_DESCRIPTION]
+    if not message:
+        raise HTTPException(400, "Écris d'abord ta réponse.")
+    r = db.get(Report, report_id)
+    if not r:
+        raise HTTPException(404)
+    r.reply = message
+    r.replied_by = user.id
+    r.replied_at = _utcnow()
+    if r.status == "new":
+        r.status = "seen"
+        r.handled_by = user.id
+        r.handled_at = r.replied_at
+    db.commit()
+    first = (user.name or "L'organisation").split(" ")[0]
+    background.add_task(send_push_many, [(r.user_id, f"{first} t'a répondu", message[:120], "/v/signaler")])
     return _serialize(r)
 
 

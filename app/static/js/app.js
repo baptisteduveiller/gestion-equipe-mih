@@ -75,3 +75,35 @@ if ("serviceWorker" in navigator) {
     localStorage.setItem("pwa_install_dismissed", "1");
   });
 })();
+
+// ---- Sourdine d'une tâche (plus de notification pour ses messages) ----
+let _mutedTaskIds = null;
+async function loadMutedTasks() {
+  if (_mutedTaskIds) return _mutedTaskIds;
+  try { _mutedTaskIds = new Set((await apiFetch("/api/push/muted")).task_ids); }
+  catch (e) { _mutedTaskIds = new Set(); }
+  return _mutedTaskIds;
+}
+
+// Branche un bouton sur une tâche : « Mettre en sourdine » / « Réactiver les notifications ».
+async function bindMuteButton(btn, taskId) {
+  if (!btn) return;
+  if (!taskId) { btn.classList.add("hidden"); return; }
+  const muted = await loadMutedTasks();
+  const paint = () => {
+    btn.textContent = muted.has(taskId) ? "🔔 Réactiver les notifications" : "🔕 Mettre en sourdine";
+    btn.title = muted.has(taskId) ? "Cette tâche est en sourdine" : "Ne plus recevoir de notification pour cette tâche";
+  };
+  btn.classList.remove("hidden");
+  paint();
+  btn.onclick = async (ev) => {
+    if (ev) ev.preventDefault();
+    const mute = !muted.has(taskId);
+    try {
+      await apiFetch("/api/push/mute", { method: "POST", body: JSON.stringify({ task_id: taskId, muted: mute }) });
+      mute ? muted.add(taskId) : muted.delete(taskId);
+      paint();
+      showToast(mute ? "C'est en sourdine. Les @mentions te parviendront toujours." : "Tu seras de nouveau prévenu(e).");
+    } catch (e) { showToast("Ça n'a pas pris. Réessaie dans un instant."); }
+  };
+}

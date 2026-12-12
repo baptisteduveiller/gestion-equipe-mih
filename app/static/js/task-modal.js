@@ -599,6 +599,7 @@ function _tmConnectChatSocket() {
 function _tmSetChatEnabled(enabled) {
   document.getElementById("tf-chat-input").disabled = !enabled;
   document.getElementById("tf-open-chat-page-link").classList.toggle("hidden", !enabled);
+  if (!enabled) document.getElementById("tf-mute").classList.add("hidden");
   if (!enabled) {
     document.getElementById("tf-chat-messages").innerHTML = '<p class="muted" style="font-size:12px">Enregistrez la tâche pour activer son chat.</p>';
   }
@@ -646,6 +647,7 @@ async function loadTaskChatMessages(taskId) {
   const container = document.getElementById("tf-chat-messages");
   container.innerHTML = "";
   _tmChatTotal = 0;
+  bindMuteButton(document.getElementById("tf-mute"), taskId);
   const messages = await apiFetch(`/api/chat/messages?task_id=${taskId}`);
   for (const m of messages) _tmAppendChatMessage(m);
   if (!messages.length) container.innerHTML = '<p class="muted" style="font-size:12px;margin:0">Pas encore de message. Écris le premier !</p>';

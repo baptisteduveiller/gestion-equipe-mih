@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.config import BASE_DIR
 from app.database import get_db
-from app.models.push import PushSubscription
+from app.models.push import PushSubscription, TaskMute
+from app.models.task import Task
 from app.models.user import User
 from app.services.auth import require_member
 from app.services.push import get_vapid_public_key
@@ -79,3 +80,27 @@ def unsubscribe(payload: PushUnsubscribePayload, db: Session = Depends(get_db), 
     ).delete()
     db.commit()
     return {"ok": True}
+
+
+@router.get("/api/push/muted")
+def muted_tasks(db: Session = Depends(get_db), user: User = Depends(require_member)):
+    return {"task_ids": [m.task_id for m in db.query(TaskMute).filter(TaskMute.user_id == user.id).all()]}
+
+
+class MutePayload(BaseModel):
+    task_id: int
+    muted: bool
+
+
+@router.post("/api/push/mute")
+def mute_task(payload: MutePayload, db: Session = Depends(get_db), user: User = Depends(require_member)):
+    if not db.get(Task, payload.task_id):
+        raise HTTPException(404, "Tâche introuvable")
+    rows = db.query(TaskMute).filter(TaskMute.user_id == user.id, TaskMute.task_id == payload.task_id)
+    if payload.muted:
+        if not rows.first():
+            db.add(TaskMute(user_id=user.id, task_id=payload.task_id))
+    else:
+        rows.delete()
+    db.commit()
+    return {"task_id": payload.task_id, "muted": payload.muted}

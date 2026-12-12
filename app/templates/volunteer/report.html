@@ -33,6 +33,9 @@
     <span>{% if r.photo_file %}📸 {% endif %}{{ (r.description or 'Photo')[:60] }}{% if r.description and r.description|length > 60 %}…{% endif %}<br><span class="v-muted">{{ r.created_at.strftime('%d/%m %H:%M') }}</span></span>
     <span class="v-chip {{ 'v-chip--ok' if r.status == 'done' }}">{{ labels[r.status] }}</span>
   </div>
+  {% if r.reply %}
+  <div class="v-reply"><small>💌 {{ r.replier.name.split(' ')[0] if r.replier else "L'organisation" }} t'a répondu</small><div style="white-space:pre-wrap">{{ r.reply }}</div></div>
+  {% endif %}
   {% endfor %}
 </div>
 {% endif %}

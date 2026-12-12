@@ -12,6 +12,7 @@ from app.database import SessionLocal, get_db
 from app.templating import templates
 from app.models.chat import ChannelRead, ChatMessage, Mention
 from app.models.project import Project
+from app.models.push import TaskMute
 from app.models.task import Task
 from app.models.user import User
 from app.services.auth import require_user
@@ -219,6 +220,8 @@ async def publish_message(db, project: Project, author: User, task_id: int | Non
                 if vu:
                     concerned.add(vu.id)
         concerned -= notified | {author.id}
+        if concerned:
+            concerned -= {m.user_id for m in db.query(TaskMute).filter(TaskMute.task_id == task.id, TaskMute.user_id.in_(concerned)).all()}
         for u in db.query(User).filter(User.id.in_(concerned)).all() if concerned else []:
             link = f"/v/tache/{task_id}" if u.role == "volunteer" else f"/m/chat?task_id={task_id}"
             pushes.append((u.id, f"{author.name} · {task.name}", content[:120], link))

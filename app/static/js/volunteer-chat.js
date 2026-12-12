@@ -19,6 +19,8 @@ function vAppend(msg) {
   box.scrollTop = box.scrollHeight;
 }
 
+bindMuteButton(document.getElementById("v-mute"), window.TASK_ID);
+
 async function vMarkRead() {
   try { await apiFetch(`/api/v/tasks/${window.TASK_ID}/read`, { method: "POST" }); } catch (e) {}
 }

@@ -19,3 +19,14 @@ class PushSubscription(Base):
     )
 
     user = relationship("User", back_populates="push_subscriptions")
+
+
+class TaskMute(Base):
+    """Tâche mise en sourdine par une personne : plus de notification pour les messages
+    de cette tâche (les mentions directes « @nom » arrivent toujours)."""
+
+    __tablename__ = "task_mutes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"), nullable=False, index=True)

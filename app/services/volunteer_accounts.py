@@ -5,7 +5,7 @@ import secrets
 from sqlalchemy.orm import Session
 
 from app.models.chat import ChannelRead, ChatMessage, Mention
-from app.models.push import PushSubscription
+from app.models.push import PushSubscription, TaskMute
 from app.models.report import Report
 from app.models.user import User
 from app.services.auth import hash_password
@@ -29,6 +29,7 @@ def remove_volunteer_account(db: Session, volunteer_id: int) -> None:
     for r in own_reports:
         db.delete(r)
     db.query(PushSubscription).filter(PushSubscription.user_id == user.id).delete()
+    db.query(TaskMute).filter(TaskMute.user_id == user.id).delete()
     db.query(ChannelRead).filter(ChannelRead.user_id == user.id).delete()
     db.query(Mention).filter(Mention.mentioned_user_id == user.id).delete()
     if db.query(ChatMessage).filter(ChatMessage.user_id == user.id).first():

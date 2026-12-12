@@ -32,9 +32,14 @@ function rCard(r) {
     <div class="v-muted">${rWhen(r.created_at)}</div>
     ${photo}
     ${r.description ? `<div class="v-line" style="white-space:pre-wrap">${rEsc(r.description)}</div>` : ""}
-    <div style="margin-top:12px">${primary}</div>
+    ${r.reply ? `<div class="v-reply"><small>💌 Ta réponse${r.replied_by ? " (" + rEsc(r.replied_by.split(" ")[0]) + ")" : ""}</small><div style="white-space:pre-wrap">${rEsc(r.reply)}</div></div>` : ""}
+    <div class="r-reply-box hidden" id="r-box-${r.id}">
+      <textarea class="v-textarea" rows="3" maxlength="2000" id="r-text-${r.id}" placeholder="Écris une réponse pour ${rEsc(r.author.split(" ")[0])}">${rEsc(r.reply || "")}</textarea>
+      <button type="button" class="v-btn v-btn--primary r-send" data-id="${r.id}"><span aria-hidden="true">➤</span> Envoyer la réponse</button>
+    </div>
+    <div style="margin-top:12px" id="r-main-${r.id}">${primary}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:4px">
-      <span>${phone}${seen}</span>
+      <span>${phone}<button type="button" class="v-link-btn r-reply" data-id="${r.id}">✉️ ${r.reply ? "Modifier la réponse" : "Répondre"}</button>${seen}</span>
       <button type="button" class="v-link-btn r-del" data-id="${r.id}" style="color:var(--mih-ink-soft)">Supprimer</button>
     </div>
   </div>`;
@@ -67,6 +72,27 @@ document.addEventListener("click", async (e) => {
       showToast(act.dataset.status === "done" ? "Merci, c'est noté !" : "C'est noté.");
       await rLoad();
     } catch (err) { showToast("Ça n'a pas pris. Réessaie dans un instant."); }
+    return;
+  }
+  const reply = e.target.closest(".r-reply");
+  if (reply) {
+    const box = document.getElementById("r-box-" + reply.dataset.id);
+    box.classList.toggle("hidden");
+    const open = !box.classList.contains("hidden");
+    document.getElementById("r-main-" + reply.dataset.id).classList.toggle("hidden", open);  // un seul gros bouton à la fois
+    if (open) document.getElementById("r-text-" + reply.dataset.id).focus();
+    return;
+  }
+  const send = e.target.closest(".r-send");
+  if (send) {
+    const text = document.getElementById("r-text-" + send.dataset.id).value.trim();
+    if (!text) { showToast("Écris d'abord quelques mots."); return; }
+    send.disabled = true;
+    try {
+      await apiFetch(`/api/reports/${send.dataset.id}/reply`, { method: "POST", body: JSON.stringify({ message: text }) });
+      showToast("Réponse envoyée, merci !");
+      await rLoad();
+    } catch (err) { showToast("Ça n'a pas pris. Réessaie dans un instant."); send.disabled = false; }
     return;
   }
   const del = e.target.closest(".r-del");

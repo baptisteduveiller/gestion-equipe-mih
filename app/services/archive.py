@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.models.archive import ArchivedItem
 from app.models.chat import ChatMessage, ChannelRead, Mention
+from app.models.push import TaskMute
 from app.models.task import Category, Task, TaskAssignment, TaskDependency, TaskResponsible
 from app.models.user import User
 from app.models.volunteer import Volunteer
@@ -96,6 +97,7 @@ def _purge_external_links(db: Session, tasks: list[Task]) -> None:
         db.delete(dep)
     for cr in db.query(ChannelRead).filter(ChannelRead.task_id.in_(ids)).all():
         db.delete(cr)
+    db.query(TaskMute).filter(TaskMute.task_id.in_(ids)).delete(synchronize_session=False)
     db.flush()
 
 

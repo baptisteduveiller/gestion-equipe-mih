@@ -22,8 +22,13 @@ class Report(Base):
     status: Mapped[str] = mapped_column(String(20), default="new")  # new / seen / done
     handled_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
     handled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Réponse personnalisée d'un organisateur, visible par le bénévole.
+    reply: Mapped[str | None] = mapped_column(Text, nullable=True)
+    replied_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    replied_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)
     )
 
-    author = relationship("User")
+    author = relationship("User", foreign_keys=[user_id])
+    replier = relationship("User", foreign_keys=[replied_by])

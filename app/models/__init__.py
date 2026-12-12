@@ -7,7 +7,7 @@ from app.models.volunteer import Volunteer, VolunteerApplication, VolunteerUnava
 from app.models.chat import ChannelRead, ChatMessage, Mention
 from app.models.finance import RevenueForecast
 from app.models.meeting import MeetingPeriod, MeetingNote
-from app.models.push import PushSubscription
+from app.models.push import PushSubscription, TaskMute
 from app.models.activity_log import ActivityLogEntry
 from app.models.report import Report
 from app.models.archive import ArchivedItem
@@ -15,6 +15,7 @@ from app.models.archive import ArchivedItem
 __all__ = [
     "Base",
     "ArchivedItem",
+    "TaskMute",
     "User",
     "Project",
     "Category",

@@ -54,7 +54,10 @@ async function mcLoadMessages() {
   msgs.forEach(mcAppend);
 }
 
+function mcRenderMute() { bindMuteButton(document.getElementById("mc-mute"), mcTask); }
+
 function mcRenderChannels() {
+  mcRenderMute();
   const bar = document.getElementById("mc-channels");
   bar.innerHTML = mcChannels.map(c => {
     const active = (c.task_id || null) === mcTask;

@@ -19,24 +19,12 @@ from app.services.volunteer_accounts import linked_account, remove_volunteer_acc
 router = APIRouter()
 
 
-def _task_hours(task: Task, custom_start=None, custom_end=None) -> float:
-    start_t = custom_start or task.start_time
-    end_t = custom_end or task.end_time
-    if start_t and end_t:
-        start_minutes = start_t.hour * 60 + start_t.minute
-        end_minutes = end_t.hour * 60 + end_t.minute
-        return max(end_minutes - start_minutes, 0) / 60
-    return task.duration_days * 8
-
-
 def serialize_volunteer(v: Volunteer, project: Project | None = None) -> dict:
-    total_hours = 0.0
     assignment_count = 0
     if project:
         for task in project.tasks:
             for a in task.assignments:
                 if a.volunteer_id == v.id:
-                    total_hours += _task_hours(task, a.custom_start_time, a.custom_end_time)
                     assignment_count += 1
     return {
         "id": v.id,
@@ -45,7 +33,6 @@ def serialize_volunteer(v: Volunteer, project: Project | None = None) -> dict:
         "email": v.email,
         "skills": v.skills,
         "notes": v.notes,
-        "total_hours": round(total_hours, 1),
         "assignment_count": assignment_count,
         "unavailabilities": [
             {"id": u.id, "start_date": u.start_date.isoformat(), "end_date": u.end_date.isoformat(), "reason": u.reason}

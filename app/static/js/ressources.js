@@ -41,7 +41,7 @@ function renderVolunteers() {
     <div class="card tile" onclick="openVolunteerModal(${v.id})">
       <div class="flex between">
         <div class="tile-name">${escRes(v.name)}</div>
-        <span class="muted" style="font-size:12px">${v.total_hours}h cumulées</span>
+        <span class="muted" style="font-size:12px">${v.assignment_count ? v.assignment_count + " tâche" + (v.assignment_count > 1 ? "s" : "") : ""}</span>
       </div>
       <div class="muted" style="font-size:13px">${escRes(v.phone || "")} ${v.email ? "· " + escRes(v.email) : ""}</div>
       ${v.skills ? `<div style="font-size:13px;margin-top:6px">🛠️ ${escRes(v.skills)}</div>` : ""}

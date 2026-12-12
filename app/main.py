@@ -25,6 +25,9 @@ app.add_middleware(
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "app" / "static")), name="static")
 
 
+from app.services import assignment_flow  # noqa: F401  (surveillance des changements de créneau)
+
+
 @app.on_event("startup")
 def on_startup():
     Base.metadata.create_all(bind=engine)

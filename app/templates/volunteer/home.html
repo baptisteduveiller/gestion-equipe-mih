@@ -25,6 +25,9 @@
   <div class="v-line" style="margin-top:10px">Les organisateurs ne t'ont pas encore affecté à une tâche. Reviens bientôt !</div>
 </div>
 {% endif %}
+{% if pending_count %}
+<a class="v-btn v-btn--secondary" href="/v/creneaux" style="margin-bottom:12px"><span aria-hidden="true">🙋</span> {{ pending_count }} créneau{{ 'x attendent' if pending_count > 1 else ' attend' }} ta réponse</a>
+{% endif %}
 <div class="v-tiles">
   <a class="v-tile" href="/v/creneaux"><span class="v-ico" aria-hidden="true">📅</span>Mes créneaux<small>{{ shift_count }} à venir</small></a>
   <a class="v-tile" href="/v/signaler"><span class="v-ico" aria-hidden="true">📸</span>Signaler<small>Photo ou message</small></a>

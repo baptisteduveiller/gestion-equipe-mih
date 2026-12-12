@@ -9,6 +9,7 @@ from datetime import date, datetime, time, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal, get_db
@@ -17,7 +18,9 @@ from app.models.task import AvailabilityStatus, Task, TaskAssignment
 from app.models.user import User
 from app.models.volunteer import Volunteer
 from app.routers.chat import publish_message, serialize_message
+from app.services.activity_log import log_activity
 from app.services.auth import require_volunteer
+from app.services.push import send_push_many
 from app.services.connection_manager import manager
 from app.templating import templates
 
@@ -115,8 +118,9 @@ def home(request: Request, db: Session = Depends(get_db), user: User = Depends(r
     unread = False
     if next_shift:
         unread = _is_unread(db, user, db.get(Task, next_shift["task_id"]))
+    pending = [s for s in upcoming if s["status"] == "to_confirm"]
     return _page(request, "volunteer/home.html", user, next_shift=next_shift, unread=unread,
-                 shift_count=len(upcoming), active="home")
+                 shift_count=len(upcoming), pending_count=len(pending), active="home")
 
 
 @router.get("/v/creneaux", response_class=HTMLResponse)
@@ -150,6 +154,39 @@ def task_page(task_id: int, request: Request, db: Session = Depends(get_db), use
         colleagues=colleagues, responsibles=responsibles, before=before, after=after,
         parent_name=task.parent.name if task.parent else None, active="shifts",
     )
+
+
+class ShiftResponse(BaseModel):
+    status: str  # confirmed | unavailable
+    note: str | None = None
+
+
+@router.post("/api/v/tasks/{task_id}/response")
+async def respond_to_shift(task_id: int, payload: ShiftResponse, db: Session = Depends(get_db), user: User = Depends(require_volunteer)):
+    """Le bénévole confirme son créneau ou prévient qu'il ne peut pas ; les responsables en sont avertis."""
+    if payload.status not in ("confirmed", "unavailable"):
+        raise HTTPException(400, "Réponse invalide")
+    a = my_assignment_for_task(db, user, task_id)
+    task = a.task
+    a.availability_status = AvailabilityStatus(payload.status)
+    first = (user.name or "Un bénévole").split(" ")[0]
+    note = (payload.note or "").strip()[:500] if payload.status == "unavailable" else ""
+    log_activity(db, task.project_id, user.id, "assignment_status_updated",
+                 f"{user.name} a " + ("confirmé sa présence" if payload.status == "confirmed" else "prévenu qu'il ne pouvait pas venir") + f" sur « {task.name} »",
+                 link_type="task", link_id=task.id)
+    db.commit()
+    if note:  # le mot du bénévole arrive dans le chat de la tâche, sans doublon de notification
+        await publish_message(db, task.project, user, task_id, f"🙏 Je ne peux pas être là. {note}", silent=True)
+    when = shift_info(a)
+    if payload.status == "confirmed":
+        title, body = f"{first} sera là", f"{task.name} · {when['date_label']}"
+    else:
+        title, body = f"{first} ne peut pas venir", f"{task.name} · {when['date_label']}" + (f" — « {note[:80]} »" if note else "")
+    targets = [r.user_id for r in task.responsibles] or [u.id for u in db.query(User).filter(User.role == "organizer").all()]
+    send_push_many_async = [(uid, title, body, f"/m/chat?task_id={task_id}") for uid in targets]
+    import asyncio
+    asyncio.get_running_loop().run_in_executor(None, send_push_many, send_push_many_async)
+    return {"status": a.availability_status.value}
 
 
 @router.get("/api/v/tasks/{task_id}/messages")

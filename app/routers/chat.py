@@ -199,7 +199,7 @@ def mark_mention_read(mention_id: int, db: Session = Depends(get_db), user: User
     return {"ok": True}
 
 
-async def publish_message(db, project: Project, author: User, task_id: int | None, content: str) -> None:
+async def publish_message(db, project: Project, author: User, task_id: int | None, content: str, silent: bool = False) -> None:
     """Enregistre un message, le diffuse (organisateurs du projet + bénévoles
     connectés à la tâche) et envoie les notifications. Utilisé par le chat des
     organisateurs ET par celui des bénévoles (qui ne peuvent écrire que dans
@@ -239,7 +239,7 @@ async def publish_message(db, project: Project, author: User, task_id: int | Non
 
     # Messages d'une tâche : toutes les personnes concernées (responsables, organisateurs
     # et bénévoles affectés) sont prévenues, sauf l'auteur.
-    if task:
+    if task and not silent:  # silent : l'appelant envoie déjà sa propre notification
         concerned = {r.user_id for r in task.responsibles}
         for a in task.assignments:
             if a.user_id:

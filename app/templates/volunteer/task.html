@@ -7,10 +7,24 @@
 </header>
 {% endblock %}
 {% block content %}
-<div class="v-card">
-  <span class="v-chip">Ton créneau</span>
+<div class="v-card" id="shift-card">
+  <span class="v-chip {{ 'v-chip--ok' if shift.status == 'confirmed' }}" id="shift-chip">{% if shift.status == 'confirmed' %}Tu seras là ✅{% elif shift.status == 'unavailable' %}Tu as prévenu que tu ne peux pas{% else %}Ton créneau{% endif %}</span>
   <div class="v-date">{{ shift.date_label }}</div>
   <div class="v-hours">{{ shift.hours }}</div>
+
+  <div id="shift-ask" {% if shift.status != 'to_confirm' %}hidden{% endif %}>
+    <div class="v-line" style="margin-top:14px"><strong>Ça te va ?</strong></div>
+    <button type="button" class="v-btn v-btn--primary" id="shift-yes"><span aria-hidden="true">✅</span> Je serai là</button>
+    <button type="button" class="v-btn v-btn--secondary" id="shift-no-open" style="margin-top:8px">Je ne peux pas</button>
+  </div>
+  <div id="shift-note" hidden>
+    <textarea class="v-textarea" id="shift-note-text" rows="3" maxlength="500" placeholder="Un petit mot pour l'équipe (facultatif) : une autre date possible, une contrainte…"></textarea>
+    <button type="button" class="v-btn v-btn--primary" id="shift-no-send" style="margin-top:10px">Envoyer</button>
+    <button type="button" class="v-link-btn" id="shift-no-cancel">Annuler</button>
+  </div>
+  <div id="shift-change" {% if shift.status == 'to_confirm' %}hidden{% endif %}>
+    <button type="button" class="v-link-btn" id="shift-change-btn" style="padding-left:0">{% if shift.status == 'confirmed' %}Finalement, je ne peux pas{% else %}Finalement, c'est bon, je serai là{% endif %}</button>
+  </div>
 </div>
 
 <div class="v-card">
@@ -55,6 +69,7 @@
 {% endblock %}
 {% block nav %}{% endblock %}
 {% block scripts %}
-<script>window.TASK_ID = {{ task.id }}; window.CURRENT_USER_ID = {{ user.id }};</script>
+<script>window.TASK_ID = {{ task.id }}; window.CURRENT_USER_ID = {{ user.id }}; window.SHIFT_STATUS = {{ shift.status|tojson }};</script>
+<script src="/static/js/volunteer-response.js?v={{ ASSET_V }}"></script>
 <script src="/static/js/volunteer-chat.js?v={{ ASSET_V }}"></script>
 {% endblock %}

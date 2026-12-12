@@ -13,7 +13,9 @@
   <div class="v-hours" style="font-size:28px">{{ s.hours }}</div>
   <div class="v-line">📍 {{ s.task_name }}</div>
   {% if s.responsibles %}<div class="v-muted">👤 {{ s.responsibles | join(', ') }}</div>{% endif %}
-  {% if s.status == 'confirmed' %}<span class="v-chip v-chip--ok" style="margin-top:8px">Confirmé</span>{% endif %}
+  {% if s.status == 'confirmed' %}<span class="v-chip v-chip--ok" style="margin-top:8px">Tu seras là ✅</span>
+  {% elif s.status == 'unavailable' %}<span class="v-chip" style="margin-top:8px">Tu as prévenu que tu ne peux pas</span>
+  {% else %}<span class="v-chip" style="margin-top:8px">Ça te va ? Réponds en un geste →</span>{% endif %}
 </a>
 {% else %}
 <div class="v-card v-empty">Aucun créneau à venir pour l'instant.</div>

@@ -9,6 +9,7 @@ from app.models.task import AnchorType, AvailabilityStatus, Category, Task, Task
 from app.models.user import User
 from app.schemas import AssignmentCreate, AssignmentUpdate, CategoryCreate, CategoryUpdate, DependencyCreate, TaskCreate, TaskUpdate
 from app.services.activity_log import log_activity
+from app.services.assignment_flow import notify_assigned
 from app.services.auth import require_user
 from app.services import archive, drive
 from app.services.current_project import get_current_project
@@ -428,7 +429,7 @@ def move_task(
 
 
 @router.post("/tasks/{task_id}/assignments")
-def add_assignment(task_id: int, payload: AssignmentCreate, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
+def add_assignment(task_id: int, payload: AssignmentCreate, background: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(require_user), project: Project = Depends(get_current_project)):
     task = db.get(Task, task_id)
     if not task or task.project_id != project.id:
         raise HTTPException(404)
@@ -444,6 +445,8 @@ def add_assignment(task_id: int, payload: AssignmentCreate, db: Session = Depend
     person_name = assignment.user.name if assignment.user else assignment.volunteer.name
     log_activity(db, project.id, user.id, "assignment_added", f"{user.name} a assigné {person_name} sur la tâche « {task.name} »", link_type="task", link_id=task.id)
     db.commit()
+    if assignment.volunteer_id:
+        background.add_task(notify_assigned, assignment.id)
     return serialize_task(task)
 
 

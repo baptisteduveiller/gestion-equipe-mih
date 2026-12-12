@@ -158,3 +158,10 @@ a.v-card { display: block; text-decoration: none; color: inherit; }
 
 .v-reply { margin: 6px 0 10px; padding: 10px 12px; border-left: 4px solid var(--mih-pink); background: var(--mih-pink-soft); border-radius: 0 12px 12px 0; }
 .v-reply small { display: block; font-weight: 700; color: var(--mih-pink-dark); margin-bottom: 2px; }
+
+/* Proposition de noms après « @ » (tous les chats) */
+.mention-pop { position: fixed; z-index: 3000; background: #fff; border: 1px solid var(--mih-line); border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.18); overflow: hidden; }
+.mention-pop.hidden { display: none; }
+.mention-pop-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; min-height: 44px; cursor: pointer; color: var(--mih-ink); }
+.mention-pop-item small { color: var(--mih-ink-soft); white-space: nowrap; }
+.mention-pop-item.active, .mention-pop-item:hover { background: var(--mih-pink-soft); color: var(--mih-pink-dark); }

@@ -121,12 +121,7 @@ document.addEventListener("click", async (e) => {
     document.getElementById("mc-people").classList.add("hidden");
     input.focus(); return;
   }
-  if (e.target.closest("#mc-at")) {
-    const box = document.getElementById("mc-people");
-    box.innerHTML = (window.CURRENT_USERS || []).filter(u => u.id !== window.CURRENT_USER_ID)
-      .map(u => `<button type="button" class="mc-person" data-name="${cEsc(u.name)}">${cEsc(u.name)}</button>`).join("");
-    box.classList.toggle("hidden");
-  }
+  if (e.target.closest("#mc-at")) insertAtSign(document.getElementById("mc-input"));
 });
 
 document.getElementById("mc-form").addEventListener("submit", (e) => {

@@ -2,7 +2,7 @@ import asyncio
 import re
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from sqlalchemy import func
@@ -15,7 +15,7 @@ from app.models.project import Project
 from app.models.push import TaskMute
 from app.models.task import Task
 from app.models.user import User
-from app.services.auth import require_user
+from app.services.auth import require_member, require_user
 from app.services.connection_manager import manager
 from app.services.current_project import get_current_project
 from app.services.push import send_push_many
@@ -66,6 +66,35 @@ def chat_page(
             "users": users,
         },
     )
+
+
+@router.get("/api/chat/mentionable")
+def mentionable(task_id: int | None = None, db: Session = Depends(get_db), user: User = Depends(require_member)):
+    """Personnes qu'on peut mentionner avec « @ » : d'abord celles de la tâche (responsables,
+    assignés, bénévoles), puis les autres organisateurs. Un bénévole ne voit que les gens de sa tâche."""
+    task = db.get(Task, task_id) if task_id else None
+    people: list[dict] = []
+    seen = {user.id}
+
+    def add(u: User | None, hint: str):
+        if u and u.id not in seen and not (u.email or "").endswith("@invalid.local"):
+            seen.add(u.id)
+            people.append({"id": u.id, "name": u.name, "hint": hint})
+
+    if task:
+        for r in task.responsibles:
+            add(r.user, "Responsable")
+        for a in task.assignments:
+            if a.volunteer_id:
+                add(db.query(User).filter(User.volunteer_id == a.volunteer_id).first(), "Bénévole de la tâche")
+            else:
+                add(a.user, "Assigné(e)")
+    elif user.role == "volunteer":
+        raise HTTPException(403)
+    if user.role != "volunteer":
+        for u in db.query(User).filter(User.role == "organizer").order_by(User.name).all():
+            add(u, "Organisateur")
+    return people
 
 
 @router.get("/api/chat/messages")

@@ -5,11 +5,12 @@ from py_vapid import Vapid
 from pywebpush import webpush, WebPushException
 from sqlalchemy.orm import Session
 
-from app.config import VAPID_PRIVATE_KEY_FILE, VAPID_PUBLIC_KEY_FILE
+from app.config import PRIVACY_CONTACT_EMAIL, VAPID_PRIVATE_KEY_FILE, VAPID_PUBLIC_KEY_FILE
 from app.models.push import PushSubscription
 
 _vapid_instance: Vapid | None = None
-_vapid_claims_sub = "mailto:admin@example.com"
+# Les services de notification (Apple surtout) veulent une adresse de contact réelle.
+_vapid_claims_sub = "mailto:" + (PRIVACY_CONTACT_EMAIL or "admin@example.com")
 
 
 def _ensure_vapid() -> Vapid:
@@ -58,3 +59,18 @@ def send_push_to_user(db: Session, user_id: int, title: str, body: str, url: str
             db.commit()
         except Exception:
             pass
+
+
+def send_push_many(items: list[tuple[int, str, str, str]]) -> None:
+    """Envoie plusieurs notifications (user_id, titre, texte, lien) avec sa propre
+    session ; à lancer dans un fil à part pour ne pas bloquer l'application."""
+    from app.database import SessionLocal
+    db = SessionLocal()
+    try:
+        for user_id, title, body, url in items:
+            try:
+                send_push_to_user(db, user_id, title=title, body=body, url=url)
+            except Exception:
+                pass
+    finally:
+        db.close()

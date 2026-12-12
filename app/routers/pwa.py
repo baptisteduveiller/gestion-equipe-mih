@@ -52,12 +52,30 @@ class PushSubscribePayload(BaseModel):
 @router.post("/api/push/subscribe")
 def subscribe(payload: PushSubscribePayload, db: Session = Depends(get_db), user: User = Depends(require_member)):
     existing = db.query(PushSubscription).filter(PushSubscription.endpoint == payload.endpoint).first()
-    if not existing:
+    if existing:
+        # Même téléphone, autre personne connectée : les notifications suivent la personne connectée.
+        existing.user_id = user.id
+        existing.p256dh = payload.keys.get("p256dh", existing.p256dh)
+        existing.auth = payload.keys.get("auth", existing.auth)
+    else:
         db.add(PushSubscription(
             user_id=user.id,
             endpoint=payload.endpoint,
             p256dh=payload.keys.get("p256dh", ""),
             auth=payload.keys.get("auth", ""),
         ))
-        db.commit()
+    db.commit()
+    return {"ok": True}
+
+
+class PushUnsubscribePayload(BaseModel):
+    endpoint: str
+
+
+@router.post("/api/push/unsubscribe")
+def unsubscribe(payload: PushUnsubscribePayload, db: Session = Depends(get_db), user: User = Depends(require_member)):
+    db.query(PushSubscription).filter(
+        PushSubscription.endpoint == payload.endpoint, PushSubscription.user_id == user.id
+    ).delete()
+    db.commit()
     return {"ok": True}

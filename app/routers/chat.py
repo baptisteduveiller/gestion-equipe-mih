@@ -1,3 +1,4 @@
+import asyncio
 import re
 from datetime import datetime, timezone
 
@@ -16,7 +17,7 @@ from app.models.user import User
 from app.services.auth import require_user
 from app.services.connection_manager import manager
 from app.services.current_project import get_current_project
-from app.services.push import send_push_to_user
+from app.services.push import send_push_many
 
 router = APIRouter()
 
@@ -199,26 +200,31 @@ async def publish_message(db, project: Project, author: User, task_id: int | Non
     await manager.broadcast(project.id, {"type": "message", "message": serialize_message(message)}, task_id=task_id)
 
     task_label = f" (tâche : {task.name})" if task else ""
+    pushes: list[tuple[int, str, str, str]] = []
     notified = set()
     for mentioned in mentioned_users:
         notified.add(mentioned.id)
         link = f"/v/tache/{task_id}" if mentioned.role == "volunteer" and task_id else (f"/m/chat?task_id={task_id}" if task_id else "/m/chat")
-        send_push_to_user(db, mentioned.id, title=f"{author.name} vous a mentionné(e)", body=content[:120] + task_label, url=link)
+        pushes.append((mentioned.id, f"{author.name} vous a mentionné(e)", content[:120] + task_label, link))
 
-    # Messages d'une tâche : le bénévole prévient les responsables, un
-    # organisateur prévient les bénévoles affectés.
+    # Messages d'une tâche : toutes les personnes concernées (responsables, organisateurs
+    # et bénévoles affectés) sont prévenues, sauf l'auteur.
     if task:
-        if author.role == "volunteer":
-            for r in task.responsibles:
-                if r.user_id not in notified and r.user_id != author.id:
-                    send_push_to_user(db, r.user_id, title=f"{author.name} · {task.name}", body=content[:120], url=f"/m/chat?task_id={task_id}")
-        else:
-            for a in task.assignments:
-                if not a.volunteer_id:
-                    continue
+        concerned = {r.user_id for r in task.responsibles}
+        for a in task.assignments:
+            if a.user_id:
+                concerned.add(a.user_id)
+            elif a.volunteer_id:
                 vu = db.query(User).filter(User.volunteer_id == a.volunteer_id).first()
-                if vu and vu.id not in notified and vu.id != author.id:
-                    send_push_to_user(db, vu.id, title=f"{author.name} · {task.name}", body=content[:120], url=f"/v/tache/{task_id}")
+                if vu:
+                    concerned.add(vu.id)
+        concerned -= notified | {author.id}
+        for u in db.query(User).filter(User.id.in_(concerned)).all() if concerned else []:
+            link = f"/v/tache/{task_id}" if u.role == "volunteer" else f"/m/chat?task_id={task_id}"
+            pushes.append((u.id, f"{author.name} · {task.name}", content[:120], link))
+
+    if pushes:
+        asyncio.get_running_loop().run_in_executor(None, send_push_many, pushes)
 
 
 @router.websocket("/ws/chat/{project_id}")

@@ -56,12 +56,14 @@ def organizer_home(request: Request, db: Session = Depends(get_db), user: User =
         .count()
     )
     first_name = (user.name or "").split(" ")[0] if user.name else ""
-    return templates.TemplateResponse("organizer/home.html", {
+    response = templates.TemplateResponse("organizer/home.html", {
         "request": request, "user": user, "first_name": first_name, "project": project,
         "greeting": _greeting(), "countdown": _countdown(project.jour_j_date),
         "new_reports": new_reports, "new_applications": new_applications, "new_mentions": new_mentions,
         "has_news": bool(new_reports or new_applications or new_mentions), "active": "home",
     })
+    response.delete_cookie("mih_desktop")  # revenir à la version mobile annule le choix « version ordinateur »
+    return response
 
 
 @router.get("/m/taches", response_class=HTMLResponse)
